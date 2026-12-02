@@ -1,0 +1,54 @@
+name: HelpyHabits
+options:
+  bundleIdPrefix: io.github.naesue
+  deploymentTarget:
+    iOS: "17.0"
+packages:
+  HabitCore:
+    path: HabitCore
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    TARGETED_DEVICE_FAMILY: "1"
+    # iloader signs the IPA on the PC with the person's own Apple team.
+    CODE_SIGNING_ALLOWED: "NO"
+targets:
+  HelpyHabits:
+    type: application
+    platform: iOS
+    sources: [App]
+    dependencies:
+      - package: HabitCore
+      - target: HabitWidgetExtension
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleDisplayName: Habitudes
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.naesue.helpyhabits
+    scheme: {}
+  HabitWidgetExtension:
+    type: app-extension
+    platform: iOS
+    sources: [Widget]
+    dependencies:
+      - package: HabitCore
+    info:
+      path: Widget/Info.plist
+      properties:
+        CFBundleDisplayName: Habitudes
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    settings:
+      base:
+        # iloader requires extension IDs to extend the app's ID; SharedContainer relies on this suffix.
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.naesue.helpyhabits.widget
