@@ -30,7 +30,7 @@ public struct HabitVault {
     public func bump(_ name: String, at now: Date) throws -> Int {
         let habit = try bumpableHabit(named: name)
         let path = try journalLayout().dailyNotePath(for: now, calendar: calendar)
-        guard files.exists(path) else { throw HabitError.dailyNoteMissing(path) }
+        guard files.exists(path) else { throw HelpyError.dailyNoteMissing(path) }
         var next = 0
         try files.update(path) { text in
             var note = DailyNote(text: text, path: path)
@@ -46,8 +46,8 @@ public struct HabitVault {
     }
 
     func bumpableHabit(named name: String) throws -> HabitDefinition {
-        guard let habit = try definitions().first(where: { $0.name == name }) else { throw HabitError.unknownHabit(name) }
-        guard !habit.isAutomatic else { throw HabitError.automaticHabit(name) }
+        guard let habit = try definitions().first(where: { $0.name == name }) else { throw HelpyError.unknownHabit(name) }
+        guard !habit.isAutomatic else { throw HelpyError.automaticHabit(name) }
         return habit
     }
 
@@ -77,7 +77,7 @@ struct Sidecar: Decodable {
 
     static func decode(_ text: String) throws -> Sidecar {
         let sidecar = try JSONDecoder().decode(Sidecar.self, from: Data(text.utf8))
-        guard sidecar.schema == 2 else { throw HabitError.unsupportedSidecarSchema(sidecar.schema) }
+        guard sidecar.schema == 2 else { throw HelpyError.unsupportedSidecarSchema(sidecar.schema) }
         return sidecar
     }
 }

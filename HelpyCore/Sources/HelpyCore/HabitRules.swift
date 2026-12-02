@@ -17,7 +17,7 @@ public enum HabitRules {
     /// The moment whose calendar day owns the habit, for habits whose day starts after midnight.
     public static func effectiveDate(for habit: HabitDefinition, at date: Date) throws -> Date {
         guard let hour = habit.dayStartHour else { return date }
-        guard (0...23).contains(hour) else { throw HabitError.invalidDayStartHour(hour) }
+        guard (0...23).contains(hour) else { throw HelpyError.invalidDayStartHour(hour) }
         return date.addingTimeInterval(-Double(hour) * 3600)
     }
 }

@@ -3,17 +3,17 @@ import Foundation
 /// The app-group folder the app and its widget share: it holds the vault bookmark
 /// and the last tap failure.
 ///
-/// iloader adds the team ID to the app's bundle ID, gives the widget the same ID plus
-/// `.widget`, and creates one group named `group.<app bundle ID>` for both.
+/// iloader adds the team ID to the app's bundle ID, gives the widgets the same ID plus
+/// `.widgets`, and creates one group named `group.<app bundle ID>` for both.
 public struct SharedContainer {
-    static let widgetSuffix = ".widget"
+    static let widgetSuffix = ".widgets"
 
     let url: URL
 
     public static func current(bundle: Bundle = .main) throws -> SharedContainer {
         let groupID = "group." + appBundleID(from: bundle.bundleIdentifier ?? "")
         guard let url = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: groupID) else {
-            throw HabitError.appGroupUnavailable(groupID)
+            throw HelpyError.appGroupUnavailable(groupID)
         }
         return SharedContainer(url: url)
     }
@@ -29,7 +29,7 @@ public struct SharedContainer {
     public func rememberVault(_ folder: URL) throws {
         try Self.withAccess(to: folder) { root in
             guard HabitVault(root: root).isHelpyVault else {
-                throw HabitError.notHelpyVault("\(root.lastPathComponent)/\(HabitVault.sidecarPath)")
+                throw HelpyError.notHelpyVault("\(root.lastPathComponent)/\(HabitVault.sidecarPath)")
             }
             try root.bookmarkData().write(to: bookmarkURL, options: .atomic)
         }
@@ -37,7 +37,7 @@ public struct SharedContainer {
 
     /// Runs `body` with the remembered vault open, renewing its bookmark when iOS says it aged.
     public func withVault<T>(_ body: (HabitVault) throws -> T) throws -> T {
-        guard FileManager.default.fileExists(atPath: bookmarkURL.path) else { throw HabitError.vaultNotChosen }
+        guard FileManager.default.fileExists(atPath: bookmarkURL.path) else { throw HelpyError.vaultNotChosen }
         var isStale = false
         let folder = try URL(resolvingBookmarkData: Data(contentsOf: bookmarkURL), bookmarkDataIsStale: &isStale)
         return try Self.withAccess(to: folder) { root in
@@ -52,7 +52,7 @@ public struct SharedContainer {
             try work()
             if FileManager.default.fileExists(atPath: tapFailureURL.path) { try FileManager.default.removeItem(at: tapFailureURL) }
         } catch {
-            try "« \(name) » : \(HabitError.describe(error))".write(to: tapFailureURL, atomically: true, encoding: .utf8)
+            try "« \(name) » : \(HelpyError.describe(error))".write(to: tapFailureURL, atomically: true, encoding: .utf8)
         }
     }
 
@@ -62,7 +62,7 @@ public struct SharedContainer {
     }
 
     static func withAccess<T>(to folder: URL, _ body: (URL) throws -> T) throws -> T {
-        guard folder.startAccessingSecurityScopedResource() else { throw HabitError.vaultAccessDenied(folder.path) }
+        guard folder.startAccessingSecurityScopedResource() else { throw HelpyError.vaultAccessDenied(folder.path) }
         defer { folder.stopAccessingSecurityScopedResource() }
         return try body(folder)
     }

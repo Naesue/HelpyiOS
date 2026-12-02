@@ -18,28 +18,28 @@ jobs:
       - name: Toolchain
         run: xcodebuild -version && swift --version
 
-      - name: Test HabitCore
-        run: swift test --package-path HabitCore
+      - name: Test HelpyCore
+        run: swift test --package-path HelpyCore
 
       - name: Generate the Xcode project
         run: brew install xcodegen && xcodegen generate
 
       - name: Build the unsigned app
         run: |
-          xcodebuild -project HelpyHabits.xcodeproj -scheme HelpyHabits \
+          xcodebuild -project Helpy.xcodeproj -scheme Helpy \
             -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' \
             -derivedDataPath build CODE_SIGNING_ALLOWED=NO build
 
       - name: Package the IPA
         run: |
           mkdir -p dist/Payload
-          cp -R build/Build/Products/Release-iphoneos/HelpyHabits.app dist/Payload/
-          test -d dist/Payload/HelpyHabits.app/PlugIns/HabitWidgetExtension.appex
-          (cd dist && zip -qry HelpyHabits.ipa Payload)
-          ls -l dist/HelpyHabits.ipa
+          cp -R build/Build/Products/Release-iphoneos/Helpy.app dist/Payload/
+          test -d dist/Payload/Helpy.app/PlugIns/HelpyWidgets.appex
+          (cd dist && zip -qry Helpy.ipa Payload)
+          ls -l dist/Helpy.ipa
 
       - uses: actions/upload-artifact@v4
         with:
-          name: HelpyHabits-ipa
-          path: dist/HelpyHabits.ipa
+          name: Helpy-ipa
+          path: dist/Helpy.ipa
           if-no-files-found: error

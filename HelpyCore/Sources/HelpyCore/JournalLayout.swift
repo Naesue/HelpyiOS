@@ -11,7 +11,7 @@ public struct JournalLayout: Equatable, Sendable {
     /// Reads `JOURNAL_BASE: "…"` and the twelve `MOIS_FR` names from the config's source.
     public static func parse(configSource: String) throws -> JournalLayout {
         guard let base = captures(#"JOURNAL_BASE:\s*"([^"]+)""#, in: configSource).first else {
-            throw HabitError.journalConfigUnreadable("JOURNAL_BASE absent")
+            throw HelpyError.journalConfigUnreadable("JOURNAL_BASE absent")
         }
         return JournalLayout(base: base, monthNames: try monthNames(in: configSource))
     }
@@ -40,10 +40,10 @@ public struct JournalLayout: Equatable, Sendable {
 
     static func monthNames(in source: String) throws -> [String] {
         guard let list = captures(#"MOIS_FR:\s*\[([^\]]*)\]"#, in: source).first else {
-            throw HabitError.journalConfigUnreadable("MOIS_FR absent")
+            throw HelpyError.journalConfigUnreadable("MOIS_FR absent")
         }
         let names = captures(#""([^"]+)""#, in: list)
-        guard names.count == 12 else { throw HabitError.journalConfigUnreadable("MOIS_FR a \(names.count) mois") }
+        guard names.count == 12 else { throw HelpyError.journalConfigUnreadable("MOIS_FR a \(names.count) mois") }
         return names
     }
 

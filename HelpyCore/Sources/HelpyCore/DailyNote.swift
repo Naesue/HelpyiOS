@@ -25,7 +25,7 @@ public struct DailyNote: Equatable {
         switch try habitsBlock().entries[name]?.value {
         case nil: return 0
         case .number(let value)?: return value
-        case .other?: throw HabitError.nonNumericHabit(name)
+        case .other?: throw HelpyError.nonNumericHabit(name)
         }
     }
 
@@ -38,7 +38,7 @@ public struct DailyNote: Equatable {
     func habitsBlock() throws -> HabitsBlock {
         let lines = text.components(separatedBy: "\n")
         guard lines.first == "---", let closing = lines.dropFirst().firstIndex(of: "---") else {
-            throw HabitError.missingFrontmatter(path)
+            throw HelpyError.missingFrontmatter(path)
         }
         return try HabitsBlock.locate(in: lines, closingIndex: closing)
     }
@@ -67,7 +67,7 @@ struct HabitsBlock {
             return HabitsBlock(headerIndex: nil, isEmptyFlow: false, indent: "  ", entries: [:], endIndex: closingIndex)
         }
         let inline = lines[header].dropFirst("habits:".count).trimmingCharacters(in: .whitespaces)
-        guard inline.isEmpty || inline == "{}" else { throw HabitError.unsupportedHabitsBlock(lines[header]) }
+        guard inline.isEmpty || inline == "{}" else { throw HelpyError.unsupportedHabitsBlock(lines[header]) }
         let end = lines[(header + 1)..<closingIndex].firstIndex { !$0.hasPrefix(" ") } ?? closingIndex
         let childIndent = Self.indent(of: lines[(header + 1)..<end].first)
         let found = try Self.entries(in: lines, body: (header + 1)..<end, indent: childIndent)
@@ -83,7 +83,7 @@ struct HabitsBlock {
             return lines.insert(indented, at: header + 1)
         }
         guard let entry = entries[name] else { return lines.insert(indented, at: endIndex) }
-        guard case .number = entry.value else { throw HabitError.nonNumericHabit(name) }
+        guard case .number = entry.value else { throw HelpyError.nonNumericHabit(name) }
         lines[entry.lineIndex] = indented
     }
 
@@ -105,10 +105,10 @@ struct HabitsBlock {
     }
 
     static func parseEntry(_ line: Substring) throws -> (String, Value) {
-        guard let colon = line.firstIndex(of: ":") else { throw HabitError.unsupportedHabitsBlock(String(line)) }
+        guard let colon = line.firstIndex(of: ":") else { throw HelpyError.unsupportedHabitsBlock(String(line)) }
         let key = String(line[..<colon])
         guard !key.isEmpty, key.allSatisfy({ $0.isLetter || $0.isNumber || $0 == "_" || $0 == "-" }) else {
-            throw HabitError.unsupportedHabitsBlock(String(line))
+            throw HelpyError.unsupportedHabitsBlock(String(line))
         }
         let raw = line[line.index(after: colon)...].trimmingCharacters(in: .whitespaces)
         return (key, Int(raw).map(Value.number) ?? .other)

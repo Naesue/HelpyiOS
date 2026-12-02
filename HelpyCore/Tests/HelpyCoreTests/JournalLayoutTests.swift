@@ -1,5 +1,5 @@
 import XCTest
-@testable import HabitCore
+@testable import HelpyCore
 
 final class JournalLayoutTests: XCTestCase {
     func testParsesHelpyJournalConfig() throws {
@@ -9,7 +9,7 @@ final class JournalLayoutTests: XCTestCase {
     func testConfigWithoutTwelveMonthsFailsLoud() {
         let source = #"JOURNAL_BASE: "Journal", MOIS_FR: ["janvier", "février"]"#
         XCTAssertThrowsError(try JournalLayout.parse(configSource: source)) {
-            XCTAssertEqual($0 as? HabitError, .journalConfigUnreadable("MOIS_FR a 2 mois"))
+            XCTAssertEqual($0 as? HelpyError, .journalConfigUnreadable("MOIS_FR a 2 mois"))
         }
     }
 

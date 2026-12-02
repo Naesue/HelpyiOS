@@ -1,5 +1,5 @@
 import XCTest
-@testable import HabitCore
+@testable import HelpyCore
 
 final class HabitVaultTests: XCTestCase {
     let today = Fixtures.date(2026, 12, 2, 23, 30)
@@ -41,9 +41,9 @@ final class HabitVaultTests: XCTestCase {
 
     func testBumpRefusesAutomaticUnknownAndMissingNote() throws {
         let (vault, _) = try Fixtures.vault(notes: [:])
-        XCTAssertThrowsError(try vault.bump("cards", at: today)) { XCTAssertEqual($0 as? HabitError, .automaticHabit("cards")) }
-        XCTAssertThrowsError(try vault.bump("yoga", at: today)) { XCTAssertEqual($0 as? HabitError, .unknownHabit("yoga")) }
-        XCTAssertThrowsError(try vault.bump("reading", at: today)) { XCTAssertEqual($0 as? HabitError, .dailyNoteMissing(todayPath)) }
+        XCTAssertThrowsError(try vault.bump("cards", at: today)) { XCTAssertEqual($0 as? HelpyError, .automaticHabit("cards")) }
+        XCTAssertThrowsError(try vault.bump("yoga", at: today)) { XCTAssertEqual($0 as? HelpyError, .unknownHabit("yoga")) }
+        XCTAssertThrowsError(try vault.bump("reading", at: today)) { XCTAssertEqual($0 as? HelpyError, .dailyNoteMissing(todayPath)) }
     }
 
     func testUnknownSidecarSchemaFailsLoud() throws {
@@ -51,12 +51,12 @@ final class HabitVaultTests: XCTestCase {
         try #"{"schema": 3, "habits": {"definitions": []}}"#.write(
             to: root.appendingPathComponent(HabitVault.sidecarPath), atomically: true, encoding: .utf8)
         XCTAssertThrowsError(try HabitVault(root: root, calendar: Fixtures.calendar).definitions()) {
-            XCTAssertEqual($0 as? HabitError, .unsupportedSidecarSchema(3))
+            XCTAssertEqual($0 as? HelpyError, .unsupportedSidecarSchema(3))
         }
     }
 
     func testAppBundleIDIsRecoveredFromTheWidgets() {
-        XCTAssertEqual(SharedContainer.appBundleID(from: "io.example.habits.TEAM.widget"), "io.example.habits.TEAM")
+        XCTAssertEqual(SharedContainer.appBundleID(from: "io.example.habits.TEAM.widgets"), "io.example.habits.TEAM")
         XCTAssertEqual(SharedContainer.appBundleID(from: "io.example.habits.TEAM"), "io.example.habits.TEAM")
     }
 }

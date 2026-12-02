@@ -1,5 +1,5 @@
 import AppIntents
-import HabitCore
+import HelpyCore
 import SwiftUI
 import WidgetKit
 
@@ -11,7 +11,7 @@ struct HabitWidgetView: View {
         case .loaded(let tiles):
             VStack(spacing: 6) {
                 HabitGrid(tiles: tiles)
-                if let failure = entry.tapFailure { FailureText(text: failure).frame(height: 28) }
+                if !entry.notices.isEmpty { FailureText(text: entry.notices.joined(separator: " · ")).frame(height: 28) }
             }
             .padding(6)
         case .failed(let message):

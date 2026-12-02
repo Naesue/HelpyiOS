@@ -1,5 +1,5 @@
 import XCTest
-@testable import HabitCore
+@testable import HelpyCore
 
 final class DailyNoteTests: XCTestCase {
     let obsidianNote = """
@@ -52,19 +52,19 @@ final class DailyNoteTests: XCTestCase {
 
     func testNeverOverwritesANonNumericEntry() {
         var note = DailyNote(text: obsidianNote, path: "n.md")
-        XCTAssertThrowsError(try note.countBeforeBump(of: "cards")) { XCTAssertEqual($0 as? HabitError, .nonNumericHabit("cards")) }
-        XCTAssertThrowsError(try note.setCount(1, of: "cards")) { XCTAssertEqual($0 as? HabitError, .nonNumericHabit("cards")) }
+        XCTAssertThrowsError(try note.countBeforeBump(of: "cards")) { XCTAssertEqual($0 as? HelpyError, .nonNumericHabit("cards")) }
+        XCTAssertThrowsError(try note.setCount(1, of: "cards")) { XCTAssertEqual($0 as? HelpyError, .nonNumericHabit("cards")) }
     }
 
     func testNoteWithoutFrontmatterFailsLoud() {
         let note = DailyNote(text: "Just text", path: "n.md")
-        XCTAssertThrowsError(try note.count(of: "reading")) { XCTAssertEqual($0 as? HabitError, .missingFrontmatter("n.md")) }
+        XCTAssertThrowsError(try note.count(of: "reading")) { XCTAssertEqual($0 as? HelpyError, .missingFrontmatter("n.md")) }
     }
 
     func testInlineFlowMapWithEntriesIsRefused() {
         let note = DailyNote(text: "---\nhabits: {reading: 1}\n---\n", path: "n.md")
         XCTAssertThrowsError(try note.count(of: "reading")) {
-            XCTAssertEqual($0 as? HabitError, .unsupportedHabitsBlock("habits: {reading: 1}"))
+            XCTAssertEqual($0 as? HelpyError, .unsupportedHabitsBlock("habits: {reading: 1}"))
         }
     }
 }

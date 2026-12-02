@@ -1,49 +1,49 @@
-name: HelpyHabits
+name: Helpy
 options:
   bundleIdPrefix: io.github.naesue
   deploymentTarget:
     iOS: "17.0"
 packages:
-  HabitCore:
-    path: HabitCore
+  HelpyCore:
+    path: HelpyCore
 settings:
   base:
     SWIFT_VERSION: "5.0"
-    MARKETING_VERSION: "0.1.0"
-    CURRENT_PROJECT_VERSION: "1"
+    MARKETING_VERSION: "0.2.0"
+    CURRENT_PROJECT_VERSION: "2"
     TARGETED_DEVICE_FAMILY: "1"
     # iloader signs the IPA on the PC with the person's own Apple team.
     CODE_SIGNING_ALLOWED: "NO"
 targets:
-  HelpyHabits:
+  Helpy:
     type: application
     platform: iOS
     sources: [App]
     dependencies:
-      - package: HabitCore
-      - target: HabitWidgetExtension
+      - package: HelpyCore
+      - target: HelpyWidgets
     info:
       path: App/Info.plist
       properties:
-        CFBundleDisplayName: Habitudes
+        CFBundleDisplayName: Helpy
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         UILaunchScreen: {}
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: io.github.naesue.helpyhabits
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.naesue.helpy
     scheme: {}
-  HabitWidgetExtension:
+  HelpyWidgets:
     type: app-extension
     platform: iOS
     sources: [Widget]
     dependencies:
-      - package: HabitCore
+      - package: HelpyCore
     info:
       path: Widget/Info.plist
       properties:
-        CFBundleDisplayName: Habitudes
+        CFBundleDisplayName: Helpy
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         NSExtension:
@@ -51,4 +51,4 @@ targets:
     settings:
       base:
         # iloader requires extension IDs to extend the app's ID; SharedContainer relies on this suffix.
-        PRODUCT_BUNDLE_IDENTIFIER: io.github.naesue.helpyhabits.widget
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.naesue.helpy.widgets

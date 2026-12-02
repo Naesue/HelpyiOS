@@ -27,7 +27,7 @@ public struct HabitDefinition: Decodable, Equatable, Sendable {
         switch frequencyField ?? "" {
         case "", "daily": return .daily
         case "weekly": return .weekly
-        case let other: throw HabitError.unknownFrequency(other)
+        case let other: throw HelpyError.unknownFrequency(other)
         }
     }
 }

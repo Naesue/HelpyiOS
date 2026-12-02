@@ -1,5 +1,5 @@
 import Foundation
-@testable import HabitCore
+@testable import HelpyCore
 
 enum Fixtures {
     static let calendar: Calendar = {

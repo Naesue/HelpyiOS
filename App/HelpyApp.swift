@@ -1,11 +1,11 @@
-import HabitCore
+import HelpyCore
 import Observation
 import SwiftUI
 import UniformTypeIdentifiers
 import WidgetKit
 
 @main
-struct HelpyHabitsApp: App {
+struct HelpyApp: App {
     var body: some Scene {
         WindowGroup {
             VaultScreen()
@@ -30,13 +30,29 @@ struct VaultScreen: View {
                 if let failure = model.failure {
                     Section("Erreur") { Text(failure).foregroundStyle(.red) }
                 }
-                Section("Aujourd’hui") {
+                Section("Habitudes du jour") {
                     ForEach(model.habits) { habit in HabitRow(habit: habit) { model.bump(habit) } }
                 }
+                Section("Signature") { SigningRow() }
             }
-            .navigationTitle("Habitudes")
+            .navigationTitle("Helpy")
             .fileImporter(isPresented: $isPicking, allowedContentTypes: [.folder]) { model.choose($0) }
             .onChange(of: scenePhase, initial: true) { if scenePhase == .active { model.reload() } }
+        }
+    }
+}
+
+/// When the app stops opening, read from the profile iloader signed it with.
+struct SigningRow: View {
+    var body: some View {
+        switch Result(catching: { try SigningProfile.embedded() }) {
+        case .success(let profile):
+            LabeledContent("Valable jusqu’au") {
+                Text("\(profile.expirationDate.formatted(date: .long, time: .omitted)) · \(profile.daysLeft(from: Date())) j")
+                    .foregroundStyle(profile.isExpiringSoon(at: Date()) ? .red : .secondary)
+            }
+        case .failure(let error):
+            Text(HelpyError.describe(error)).foregroundStyle(.red)
         }
     }
 }
@@ -82,7 +98,7 @@ final class VaultScreenModel {
             failure = nil
             WidgetCenter.shared.reloadAllTimelines()
         } catch {
-            failure = HabitError.describe(error)
+            failure = HelpyError.describe(error)
         }
     }
 }

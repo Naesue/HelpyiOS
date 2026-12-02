@@ -1,4 +1,4 @@
-import HabitCore
+import HelpyCore
 import SwiftUI
 import WidgetKit
 
@@ -24,7 +24,7 @@ struct HabitWidget: Widget {
 
 struct HabitProvider: TimelineProvider {
     func placeholder(in context: Context) -> HabitEntry {
-        HabitEntry(date: Date(), state: .loaded([]), tapFailure: nil)
+        HabitEntry(date: Date(), state: .loaded([]), notices: [])
     }
 
     func getSnapshot(in context: Context, completion: @escaping (HabitEntry) -> Void) {
@@ -52,15 +52,27 @@ struct HabitEntry: TimelineEntry {
 
     let date: Date
     let state: State
-    let tapFailure: String?
+    /// The last tap's failure and the signature's expiry warning, shown in the red banner.
+    let notices: [String]
 
     static func load(at now: Date) -> HabitEntry {
         do {
             let container = try SharedContainer.current()
             let progress = try container.withVault { try $0.progress(at: now) }
-            return HabitEntry(date: now, state: .loaded(HabitTile.ordered(progress)), tapFailure: try container.lastTapFailure())
+            let notices = [try container.lastTapFailure(), signingWarning(at: now)].compactMap { $0 }
+            return HabitEntry(date: now, state: .loaded(HabitTile.ordered(progress)), notices: notices)
         } catch {
-            return HabitEntry(date: now, state: .failed(HabitError.describe(error)), tapFailure: nil)
+            return HabitEntry(date: now, state: .failed(HelpyError.describe(error)), notices: [])
+        }
+    }
+
+    /// Warns in the last two weeks, while there is still time to reinstall with iloader.
+    static func signingWarning(at now: Date) -> String? {
+        do {
+            let profile = try SigningProfile.embedded()
+            return profile.isExpiringSoon(at: now) ? "Helpy expire dans \(profile.daysLeft(from: now)) j : réinstalle-la avec iloader." : nil
+        } catch {
+            return HelpyError.describe(error)
         }
     }
 }

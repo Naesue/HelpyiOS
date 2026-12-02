@@ -1,5 +1,5 @@
 import AppIntents
-import HabitCore
+import HelpyCore
 
 /// A tap on a habit tile: runs inside the widget, writes the daily note, and lets
 /// WidgetKit redraw the tile. A failure is kept for the widget's red banner, since an

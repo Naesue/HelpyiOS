@@ -1,7 +1,7 @@
 import Foundation
 
 /// Every failure the app or widget can hit, worded for the person reading the red tile.
-public enum HabitError: LocalizedError, Equatable {
+public enum HelpyError: LocalizedError, Equatable {
     case appGroupUnavailable(String)
     case vaultNotChosen
     case vaultAccessDenied(String)
@@ -16,13 +16,15 @@ public enum HabitError: LocalizedError, Equatable {
     case missingFrontmatter(String)
     case unsupportedHabitsBlock(String)
     case nonNumericHabit(String)
+    case signingProfileMissing
+    case signingProfileUnreadable(String)
 
     public var errorDescription: String? { message }
 
     public var message: String {
         switch self {
         case .appGroupUnavailable(let id): return "Stockage partagé indisponible (\(id)) : réinstalle l’app avec iloader."
-        case .vaultNotChosen: return "Ouvre l’app Habitudes et choisis le dossier du coffre Helpy."
+        case .vaultNotChosen: return "Ouvre l’app Helpy et choisis le dossier du coffre."
         case .vaultAccessDenied(let path): return "Accès refusé au coffre (\(path)) : choisis à nouveau le dossier dans l’app."
         case .notHelpyVault(let path): return "Ce dossier n’est pas le coffre Helpy : \(path) introuvable."
         case .unsupportedSidecarSchema(let schema): return "tasks-index.json : schéma \(schema) inconnu (attendu 2)."
@@ -35,11 +37,13 @@ public enum HabitError: LocalizedError, Equatable {
         case .missingFrontmatter(let path): return "Pas de propriétés YAML dans \(path)."
         case .unsupportedHabitsBlock(let line): return "Bloc habits: non pris en charge : « \(line) »."
         case .nonNumericHabit(let name): return "La valeur de « \(name) » n’est pas un nombre."
+        case .signingProfileMissing: return "Aucun profil de signature dans l’app : réinstalle-la avec iloader."
+        case .signingProfileUnreadable(let detail): return "Profil de signature illisible : \(detail)."
         }
     }
 
     /// Full text for any error: ours read as sentences, system ones keep every detail.
     public static func describe(_ error: Error) -> String {
-        (error as? HabitError)?.message ?? String(describing: error)
+        (error as? HelpyError)?.message ?? String(describing: error)
     }
 }

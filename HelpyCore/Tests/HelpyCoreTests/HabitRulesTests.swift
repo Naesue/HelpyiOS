@@ -1,5 +1,5 @@
 import XCTest
-@testable import HabitCore
+@testable import HelpyCore
 
 final class HabitRulesTests: XCTestCase {
     func testDailyCounterIncrementsThenWrapsAtGoal() {
@@ -20,7 +20,7 @@ final class HabitRulesTests: XCTestCase {
         let plain = try Fixtures.definition(#"{"name": "a", "icon": "x", "count": 2}"#)
         XCTAssertEqual(try plain.frequency(), .daily)
         let odd = try Fixtures.definition(#"{"name": "a", "icon": "x", "count": 2, "frequency": "monthly"}"#)
-        XCTAssertThrowsError(try odd.frequency()) { XCTAssertEqual($0 as? HabitError, .unknownFrequency("monthly")) }
+        XCTAssertThrowsError(try odd.frequency()) { XCTAssertEqual($0 as? HelpyError, .unknownFrequency("monthly")) }
     }
 
     func testLateDayStartCreditsEarlyHoursToThePreviousDay() throws {
@@ -34,7 +34,7 @@ final class HabitRulesTests: XCTestCase {
     func testInvalidDayStartHourFailsLoud() throws {
         let broken = try Fixtures.definition(#"{"name": "a", "icon": "x", "count": 1, "day_start_hour": 24}"#)
         XCTAssertThrowsError(try HabitRules.effectiveDate(for: broken, at: Date())) {
-            XCTAssertEqual($0 as? HabitError, .invalidDayStartHour(24))
+            XCTAssertEqual($0 as? HelpyError, .invalidDayStartHour(24))
         }
     }
 
