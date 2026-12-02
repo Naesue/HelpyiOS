@@ -29,10 +29,11 @@ struct VaultFiles {
         var coordinationError: NSError?
         var outcome: Result<T, Error>?
         let coordinator = NSFileCoordinator()
+        let access = { (coordinatedURL: URL) in outcome = Result { try body(coordinatedURL) } }
         if writing {
-            coordinator.coordinate(writingItemAt: fileURL, options: .forMerging, error: &coordinationError) { outcome = Result { try body($0) } }
+            coordinator.coordinate(writingItemAt: fileURL, options: .forMerging, error: &coordinationError, byAccessor: access)
         } else {
-            coordinator.coordinate(readingItemAt: fileURL, options: [], error: &coordinationError) { outcome = Result { try body($0) } }
+            coordinator.coordinate(readingItemAt: fileURL, options: [], error: &coordinationError, byAccessor: access)
         }
         if let coordinationError { throw coordinationError }
         return try outcome!.get()
