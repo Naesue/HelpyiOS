@@ -2,13 +2,6 @@ import HelpyCore
 import SwiftUI
 import WidgetKit
 
-@main
-struct HabitWidgetBundle: WidgetBundle {
-    var body: some Widget {
-        HabitWidget()
-    }
-}
-
 struct HabitWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "HabitWidget", provider: HabitProvider()) { entry in
@@ -59,15 +52,18 @@ struct HabitEntry: TimelineEntry {
         do {
             let container = try SharedContainer.current()
             let progress = try container.withVault { try $0.progress() }
-            let notices = [try container.lastTapFailure(), signingWarning(at: now)].compactMap { $0 }
+            let notices = [try container.lastTapFailure(), SigningNotice.warning(at: now)].compactMap { $0 }
             return HabitEntry(date: now, state: .loaded(HabitTile.ordered(progress)), notices: notices)
         } catch {
             return HabitEntry(date: now, state: .failed(HelpyError.describe(error)), notices: [])
         }
     }
+}
 
+/// Every tile's warning that the signature runs out.
+enum SigningNotice {
     /// Warns in the last two weeks, while there is still time to reinstall with iloader.
-    static func signingWarning(at now: Date) -> String? {
+    static func warning(at now: Date) -> String? {
         do {
             let profile = try SigningProfile.embedded()
             return profile.isExpiringSoon(at: now) ? "Helpy expire dans \(profile.daysLeft(from: now)) j : réinstalle-la avec iloader." : nil

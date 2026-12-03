@@ -1,31 +1,22 @@
 import Foundation
 import JavaScriptCore
 
-/// Helpy's own `HabitIncrementAction`, booted from the vault's sources by `HabitBridge`,
-/// so the iPhone never keeps a copy of Helpy's habit rules.
+/// One of Helpy's composition roots (`HabitBridge`, `TaskBridge`) booted in a `JSContext`: the
+/// bridge's async boot function runs once, and what it resolves to answers every call.
 struct HelpyRuntime {
     let context: JSContext
-    let action: JSValue
+    /// What the bridge's boot resolved to.
+    let root: JSValue
 
-    init(host: HabitHost) throws {
-        let context: JSContext = JSContext()
-        let boot = context.evaluateScript(HabitBridge.source)
-        action = try Self.settle(boot?.call(withArguments: [host.object(in: context)]), in: context)
+    init(bridge: String, arguments: [Any], in context: JSContext) throws {
+        let boot = context.evaluateScript(bridge)
+        root = try Self.settle(boot?.call(withArguments: arguments), in: context)
         self.context = context
     }
 
-    /// `getProgress()`: each habit's count, today for daily habits, this week for weekly ones.
-    func progress() throws -> [String: Int] {
-        let counts = try Self.settle(action.invokeMethod("getProgress", withArguments: []), in: context)
-        guard let numbers = counts.toDictionary() as? [String: Int] else {
-            throw HelpyError.helpyCodeFailed("getProgress : \(counts) n’est pas une table de nombres entiers")
-        }
-        return numbers
-    }
-
-    /// `increment(name)`: Helpy computes the next value and writes it into today's note.
-    func increment(_ name: String) throws {
-        _ = try Self.settle(action.invokeMethod("increment", withArguments: [name]), in: context)
+    /// Calls `method` on what the bridge returned and waits for its promise.
+    func call(_ method: String, _ arguments: [Any] = []) throws -> JSValue {
+        try Self.settle(root.invokeMethod(method, withArguments: arguments), in: context)
     }
 
     /// Helpy's actions are async. JavaScriptCore runs pending promise jobs before a call
@@ -53,5 +44,28 @@ struct HelpyRuntime {
     static func message(of thrown: JSValue) -> String {
         guard thrown.isObject, let message = thrown.forProperty("message"), !message.isUndefined else { return thrown.toString() }
         return message.toString()
+    }
+}
+
+/// Helpy's own `HabitIncrementAction`, booted from the vault's sources by `HabitBridge`,
+/// so the iPhone never keeps a copy of Helpy's habit rules.
+extension HelpyRuntime {
+    init(host: HabitHost) throws {
+        let context: JSContext = JSContext()
+        try self.init(bridge: HabitBridge.source, arguments: [host.object(in: context)], in: context)
+    }
+
+    /// `getProgress()`: each habit's count, today for daily habits, this week for weekly ones.
+    func progress() throws -> [String: Int] {
+        let counts = try call("getProgress")
+        guard let numbers = counts.toDictionary() as? [String: Int] else {
+            throw HelpyError.helpyCodeFailed("getProgress : \(counts) n’est pas une table de nombres entiers")
+        }
+        return numbers
+    }
+
+    /// `increment(name)`: Helpy computes the next value and writes it into today's note.
+    func increment(_ name: String) throws {
+        _ = try call("increment", [name])
     }
 }

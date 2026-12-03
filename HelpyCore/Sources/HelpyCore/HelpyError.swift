@@ -7,14 +7,27 @@ public enum HelpyError: LocalizedError, Equatable {
     case vaultAccessDenied(String)
     case notHelpyVault(String)
     case unsupportedSidecarSchema(Int)
+    case dayNotPublished
+    case dayRowMissing(String)
+    case chronoNotComputed(String)
+    case dayNotToday
+    case importanceOutsidePalette(name: String, level: Int)
+    case linkNotForObsidian(String)
+    case eventColourUnreadable(name: String, value: String?)
+    case indexDateUnreadable(field: String, value: String)
     /// An error from Helpy's own code (`HelpyRuntime`), carrying Helpy's message as is.
     case helpyCodeFailed(String)
     case helpyCodePending
+    case indexNotRewritten
     case missingProgress(String)
     case habitValueNotInteger(name: String, value: String)
     case missingFrontmatter(String)
     case unsupportedHabitsBlock(String)
     case nonNumericHabit(String)
+    case frontmatterShapeUnknown(path: String, key: String)
+    case frontmatterUnreadable(path: String, detail: String)
+    case obsidianMemberMissing(String)
+    case linkAmbiguous(name: String, paths: [String])
     case signingProfileMissing
     case signingProfileUnreadable(String)
 
@@ -27,13 +40,28 @@ public enum HelpyError: LocalizedError, Equatable {
         case .vaultAccessDenied(let path): return "Accès refusé au coffre (\(path)) : choisis à nouveau le dossier dans l’app."
         case .notHelpyVault(let path): return "Ce dossier n’est pas le coffre Helpy : \(path) introuvable."
         case .unsupportedSidecarSchema(let schema): return "tasks-index.json : schéma \(schema) inconnu (attendu 2)."
+        case .dayNotPublished: return "Helpy n’a pas encore publié la journée : ouvre Obsidian sur l’iPhone."
+        case .dayRowMissing(let path): return "La journée de Helpy cite \(path), absent de tasks-index.json."
+        case .chronoNotComputed(let name): return "Helpy n’a pas encore compté le chrono de « \(name) » : ouvre Obsidian sur l’iPhone."
+        case .dayNotToday: return "La journée n’est pas à jour : ouvre Obsidian sur l’iPhone."
+        case .importanceOutsidePalette(let name, let level): return "« \(name) » a l’importance \(level), hors de la palette de Helpy (0 à 4)."
+        case .linkNotForObsidian(let link): return "Lien refusé : \(link) n’ouvre pas Obsidian."
+        case .eventColourUnreadable(let name, let value):
+            return "L’évènement « \(name) » n’a pas de couleur d’agenda lisible (_calendarColor : \(value ?? "absent"))."
+        case .indexDateUnreadable(let field, let value): return "tasks-index.json : date illisible dans \(field) : « \(value) »."
         case .helpyCodeFailed(let message): return message
         case .helpyCodePending: return "Le code de Helpy n’a pas répondu : sa promesse est restée en attente."
+        case .indexNotRewritten: return "Helpy refuse d’écrire tasks-index.json sur cet appareil : sidecarIndex.refresh() a rendu null."
         case .missingProgress(let name): return "Helpy n’a pas compté « \(name) »."
         case .habitValueNotInteger(let name, let value): return "Helpy veut écrire « \(value) » pour « \(name) » : pas un nombre entier."
         case .missingFrontmatter(let path): return "Pas de propriétés YAML dans \(path)."
         case .unsupportedHabitsBlock(let line): return "Bloc habits: non pris en charge : « \(line) »."
         case .nonNumericHabit(let name): return "La valeur de « \(name) » n’est pas un nombre."
+        case .frontmatterShapeUnknown(let path, let key):
+            return "\(path) : « \(key) » est une liste, une table ou un texte sur plusieurs lignes, l’iPhone ne la modifie pas."
+        case .frontmatterUnreadable(let path, let detail): return "Propriétés YAML illisibles dans \(path) : \(detail)"
+        case .obsidianMemberMissing(let name): return "Le code de Helpy demande « \(name) » à Obsidian, et l’iPhone ne le fournit pas."
+        case .linkAmbiguous(let name, let paths): return "Le lien « \(name) » désigne plusieurs notes : \(paths.joined(separator: ", "))."
         case .signingProfileMissing: return "Aucun profil de signature dans l’app : réinstalle-la avec iloader."
         case .signingProfileUnreadable(let detail): return "Profil de signature illisible : \(detail)."
         }

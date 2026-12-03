@@ -29,6 +29,10 @@ targets:
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         UILaunchScreen: {}
+        # The task tiles' links (`helpy://obsidian?url=…`), which the app forwards to Obsidian.
+        CFBundleURLTypes:
+          - CFBundleURLName: io.github.naesue.helpy
+            CFBundleURLSchemes: [helpy]
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
     settings:
       base:
@@ -48,7 +52,32 @@ targets:
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
+        UIAppFonts:
+          - AtkinsonHyperlegible-Regular.ttf
+          - AtkinsonHyperlegible-Bold.ttf
+          - Fraunces-Medium.ttf
     settings:
       base:
         # iloader requires extension IDs to extend the app's ID; SharedContainer relies on this suffix.
         PRODUCT_BUNDLE_IDENTIFIER: io.github.naesue.helpy.widgets
+  # Renders widget views to PNG in CI, the only way to see a tile from the Linux PC.
+  HelpyWidgetSnapshots:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: Widget
+        excludes: [HelpyWidgetBundle.swift, Info.plist]
+      - WidgetSnapshots
+    dependencies:
+      - package: HelpyCore
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: "YES"
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.naesue.helpy.snapshots
+schemes:
+  HelpyWidgetSnapshots:
+    build:
+      targets:
+        HelpyWidgetSnapshots: [test]
+    test:
+      targets: [HelpyWidgetSnapshots]

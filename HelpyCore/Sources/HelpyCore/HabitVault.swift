@@ -41,25 +41,39 @@ public struct HabitVault {
     }
 }
 
-/// `_app/tasks-index.json`, whose habit definitions Helpy's code reads through the adapter
-/// port and the widget shows. Only schema 2 is understood.
+/// `_app/tasks-index.json`, whose contract is Helpy's `vault/_app/sidecar-schema.md`: the
+/// habit definitions Helpy's code reads through the adapter port, and her day the task tiles
+/// draw (`HelpyDay`). Only schema 2 is understood.
 struct Sidecar {
+    struct Version: Decodable {
+        let schema: Int
+    }
+
     struct Payload: Decodable {
         struct Habits: Decodable {
             let definitions: [HabitDefinition]
         }
 
-        let schema: Int
+        let today: String
+        let refreshedAt: String
+        let tasks: [TaskRow]
+        let events: [EventRow]
+        /// Absent until Helpy publishes it (`HelpyError.dayNotPublished`).
+        let day: DaySection?
         let habits: Habits
     }
 
     let text: String
-    let definitions: [HabitDefinition]
+    let payload: Payload
 
+    var definitions: [HabitDefinition] { payload.habits.definitions }
+
+    /// The schema is checked before the shape, since another schema may have another shape.
     static func read(from files: VaultFiles) throws -> Sidecar {
         let text = try files.read(HabitVault.sidecarPath)
-        let payload = try JSONDecoder().decode(Payload.self, from: Data(text.utf8))
-        guard payload.schema == 2 else { throw HelpyError.unsupportedSidecarSchema(payload.schema) }
-        return Sidecar(text: text, definitions: payload.habits.definitions)
+        let data = Data(text.utf8)
+        let schema = try JSONDecoder().decode(Version.self, from: data).schema
+        guard schema == 2 else { throw HelpyError.unsupportedSidecarSchema(schema) }
+        return Sidecar(text: text, payload: try JSONDecoder().decode(Payload.self, from: data))
     }
 }

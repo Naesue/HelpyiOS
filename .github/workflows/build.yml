@@ -24,6 +24,21 @@ jobs:
       - name: Generate the Xcode project
         run: brew install xcodegen && xcodegen generate
 
+      - name: Render widget snapshots
+        env:
+          # The TEST_RUNNER_ prefix carries the variable into the simulator's test process.
+          TEST_RUNNER_SNAPSHOT_DIR: ${{ runner.temp }}/snapshots
+        run: |
+          xcodebuild -project Helpy.xcodeproj -scheme HelpyWidgetSnapshots \
+            -destination 'platform=iOS Simulator,name=iPhone 17' \
+            -derivedDataPath build CODE_SIGNING_ALLOWED=NO test
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Helpy-snapshots
+          path: ${{ runner.temp }}/snapshots
+          if-no-files-found: error
+
       - name: Build the unsigned app
         run: |
           xcodebuild -project Helpy.xcodeproj -scheme Helpy \
