@@ -1,4 +1,4 @@
-/// The boot every composition root shares (`HabitBridge`, `TaskBridge`, `TaskFieldBridge`), as
+/// The boot every composition root shares (`HabitBridge`, `TaskBridge`), as
 /// one global function, `bootHelpyContainer(app, plan)`. It puts `app` where Helpy's code reads
 /// it, evaluates Helpy's `ComponentLoader` as Helpy's BootContainer does, and has Helpy's
 /// `DependencyContainer.bootstrapFor` build what `plan.names` need from the registries the bridge

@@ -21,15 +21,21 @@ enum Fixtures {
     """
 
     /// Today's rows, as Helpy's `vault/_app/sidecar-schema.md` lists them: the frontmatter spread,
-    /// identity fields and `_*` fields, of which the tiles read only a few.
+    /// identity fields and `_*` fields, of which the tiles read only a few. A row's `importance` is
+    /// her note's, which the tiles never read: they take the level Helpy published on the day's item.
     static let dayTasks: [[String: Any]] = [
         ["path": "Tâches/write.md", "basename": "write", "name": "Écrire", "importance": 3, "status": "doing",
          "_priority": 7, "_sessionCount": 2, "_closedTotalMs": 1_200_000, "_openStart": "2026-12-03T09:29:34.000Z"],
         ["path": "Tâches/read.md", "basename": "read", "name": "Lire", "importance": 1, "status": "doing",
          "_sessionCount": 1, "_closedTotalMs": 0, "_openStart": "2026-12-03T10:00:46+01:00"],
+        ["path": "Tâches/paint.md", "basename": "paint", "name": "Peindre", "status": "doing",
+         "_sessionCount": 2, "_closedTotalMs": 3_900_000, "_openStart": NSNull(), "_pausedWorkedMinutes": 65.5],
+        ["path": "Tâches/wash.md", "basename": "wash", "name": "Lessive", "status": "doing"],
         ["path": "Tâches/call.md", "basename": "call", "name": "Appeler", "importance": 2, "status": "todo", "scheduled": "2026-12-03"],
-        ["path": "Tâches/file.md", "basename": "file", "name": "Classer", "status": "todo", "due": "2026-12-03"],
+        ["path": "Tâches/file.md", "basename": "file", "name": "Classer", "status": "todo", "due": "2026-12-03", "dueCountdown": "dernier jour"],
         ["path": "Tâches/late.md", "basename": "late", "name": "Rendre", "importance": 4, "status": "todo", "due": "2026-12-01"],
+        ["path": "Tâches/span.md", "basename": "span", "name": "Trier", "importance": 3, "status": "todo",
+         "scheduled": "2026-11-30", "due": "2026-12-06", "dueCountdown": "pendant 3 jours"],
     ]
 
     /// A note whose `name: 2024` YAML reads as a number, spread as is into its row.
@@ -39,22 +45,39 @@ enum Fixtures {
         ["path": "Calendrier/dentiste.md", "basename": "dentiste", "name": "Dentiste", "start": "2026-12-03", "_calendarColor": "#039be5"],
     ]
 
-    /// Lists in an order no Swift sort would give, so a test can tell Helpy's order is kept.
+    /// Lists in an order no Swift sort would give, so a test can tell Helpy's order is kept. Each
+    /// task item's `importance` differs from its row's where it can (`file.md` has none), so a
+    /// test can tell which one the reader took.
     static let day: [String: Any] = [
         "timeline": [
             ["path": "Calendrier/dentiste.md", "kind": "event", "start": 540, "end": 600, "labelStart": 540, "labelEnd": 600, "col": 0, "n": 2],
             // Ten minutes, drawn as Helpy's 25.
-            ["path": "Tâches/call.md", "kind": "task", "start": 570, "end": 595, "labelStart": 570, "labelEnd": 580, "col": 1, "n": 2],
+            ["path": "Tâches/call.md", "kind": "task", "start": 570, "end": 595, "labelStart": 570, "labelEnd": 580, "col": 1, "n": 2,
+             "importance": 0, "lateAt": 570],
         ] as [[String: Any]],
-        "noHour": [["path": "Tâches/file.md", "kind": "due"], ["path": "Tâches/write.md", "kind": "task"]],
-        "late": [["path": "Tâches/late.md", "daysLate": 2]] as [[String: Any]],
+        "noHour": [["path": "Tâches/file.md", "kind": "task", "importance": 1], ["path": "Tâches/write.md", "kind": "task", "importance": 2]]
+            as [[String: Any]],
+        "late": [["path": "Tâches/late.md", "daysLate": 2, "importance": 4]] as [[String: Any]],
+        "continue": [["path": "Tâches/span.md", "importance": 3, "due": "2026-12-06"]] as [[String: Any]],
         "next": [
-            ["path": "Tâches/file.md", "start": NSNull(), "daysLate": NSNull()],
-            ["path": "Tâches/late.md", "start": NSNull(), "daysLate": 2],
-            ["path": "Tâches/call.md", "start": 570, "daysLate": NSNull()],
+            ["path": "Tâches/file.md", "start": NSNull(), "daysLate": NSNull(), "importance": 1],
+            ["path": "Tâches/late.md", "start": NSNull(), "daysLate": 2, "importance": 4],
+            ["path": "Tâches/span.md", "start": NSNull(), "daysLate": NSNull(), "importance": 3],
+            ["path": "Tâches/call.md", "start": 570, "daysLate": NSNull(), "importance": 0],
         ] as [[String: Any]],
         "running": ["Tâches/write.md", "Tâches/read.md"],
+        "enCours": [
+            ["path": "Tâches/write.md", "importance": 2, "isChronoOpen": true, "workedMinutes": NSNull()],
+            ["path": "Tâches/read.md", "importance": 1, "isChronoOpen": true, "workedMinutes": NSNull()],
+            ["path": "Tâches/paint.md", "importance": 0, "isChronoOpen": false, "workedMinutes": 65.5],
+            ["path": "Tâches/wash.md", "importance": 0, "isChronoOpen": false, "workedMinutes": NSNull()],
+        ] as [[String: Any]],
     ]
+
+    /// `day` with `list` replaced.
+    static func dayReplacing(_ list: String, with items: [Any]) -> [String: Any] {
+        day.merging([list: items]) { $1 }
+    }
 
     /// `_app/tasks-index.json` in schema 2. `day: nil` leaves the section out, as before Helpy published it.
     static func index(today: String = "2026-12-03", tasks: [[String: Any]] = Fixtures.dayTasks, day: [String: Any]? = Fixtures.day) -> String {
@@ -291,20 +314,6 @@ enum Fixtures {
         let indexes = [HabitVault.sidecarPath: index(), "Fake/next-index.json": index(today: "2026-12-04")]
         let root = try write(helpySources.merging(taskSources) { $1 }.merging(indexes) { $1 }.merging(files) { $1 })
         return (TaskVault(root: root, cacheFolder: try cacheFolder()), root)
-    }
-
-    /// Stand-ins for the task registry and `TaskFieldRules` at the paths `TaskFieldBridge` loads.
-    /// A missing importance answers -7, a value no Swift default would give.
-    static let fieldSources: [String: String] = [
-        "_app/CustomJS/src/domain/task/task.registry.js": registry([
-            #"{ name: "taskFieldRulesClass", path: "Fake/TaskFieldRules.js", className: "TaskFieldRules", type: "static", dependencies: [], expose: true }"#,
-        ]),
-        "Fake/TaskFieldRules.js": "class TaskFieldRules { static importance(meta) { return meta.importance ?? -7; } }",
-    ]
-
-    /// A throwaway vault for `TaskFieldBridge`.
-    static func fieldVault() throws -> TaskVault {
-        TaskVault(root: try write(helpySources.merging(fieldSources) { $1 }), cacheFolder: try cacheFolder())
     }
 
     /// An empty folder outside any vault, as the app group is.

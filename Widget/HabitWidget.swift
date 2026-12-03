@@ -4,7 +4,7 @@ import WidgetKit
 
 struct HabitWidget: Widget {
     var body: some WidgetConfiguration {
-        StaticConfiguration(kind: "HabitWidget", provider: HabitProvider()) { entry in
+        StaticConfiguration(kind: HelpyWidgetKind.habits.rawValue, provider: HabitProvider()) { entry in
             HabitWidgetView(entry: entry)
                 .containerBackground(Palette.background, for: .widget)
         }

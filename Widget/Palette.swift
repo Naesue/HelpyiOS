@@ -38,6 +38,10 @@ enum Palette {
     static let hairline = Color(light: 0xDDD5C4, dark: 0x3D382E)
     /// The agenda's now line: `$helpy-rose`.
     static let nowLine = Color(hex: 0xB75A5A)
+    /// A ticked task's disc in her task rows (`.status-toggle--done` in `_task-row.scss`):
+    /// `$helpy-teal`, its check `$neutrals-light-100` (`settings/_tokens-figma.generated.scss`).
+    static let done = Color(hex: 0x4A9A95)
+    static let onDone = Color(hex: 0xF4F0ED)
 
     static let background = Color(light: 0xF4F1EC, dark: 0x1C1B22)
     static let failure = Color(hex: 0x3A0A0A)

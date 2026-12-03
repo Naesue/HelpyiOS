@@ -2,21 +2,22 @@ import SwiftUI
 import XCTest
 
 /// What the large tile works out from Helpy's day before drawing it: the window of its timeline,
-/// the card of the tasks after it, an event's hours, and the link a title opens.
+/// the card of the tasks after it, its missed tasks, an event's hours, how its sections fold, a
+/// « Continuer » deadline, and the link a title opens.
 final class AgendaTileTests: XCTestCase {
     func at(_ hour: Int, _ minute: Int) -> Date {
         Calendar.current.date(bySettingHour: hour, minute: minute, second: 0, of: Date())!
     }
 
-    /// A ten-minute task, drawn as Helpy's 25.
-    func task(_ name: String, at minute: Int) -> AgendaBlock {
+    /// A ten-minute task, drawn as Helpy's 25, missed from `lateAt` when Helpy says so.
+    func task(_ name: String, at minute: Int, lateAt: Int? = nil) -> AgendaBlock {
         AgendaBlock(item: .task(TileTask(name: name, path: "Tâches/\(name).md", level: 2)), start: minute, end: minute + 25,
-                    labelStart: minute, labelEnd: minute + 10, column: 0, columnCount: 1)
+                    labelStart: minute, labelEnd: minute + 10, column: 0, columnCount: 1, lateAt: lateAt)
     }
 
     func event(at minute: Int) -> AgendaBlock {
-        AgendaBlock(item: .event(name: "Concert", colour: .blue), start: minute, end: minute + 60, labelStart: minute, labelEnd: minute + 60,
-                    column: 0, columnCount: 1)
+        AgendaBlock(item: .event(path: "Calendrier/Concert.md", name: "Concert", colour: .blue), start: minute, end: minute + 60,
+                    labelStart: minute, labelEnd: minute + 60, column: 0, columnCount: 1, lateAt: nil)
     }
 
     /// She wants the hour before now, never two (2026-12-03).
@@ -41,9 +42,58 @@ final class AgendaTileTests: XCTestCase {
         XCTAssertNil(LaterTasks(blocks: [task("Appeler", at: 16 * 60 + 30), event(at: 22 * 60)], after: window))
     }
 
+    /// The tile compares Helpy's `lateAt` with the clock: missed from that minute, never before,
+    /// never without one (a done or `doing` task, an event).
+    func testATaskIsMissedFromHelpysMinuteOn() {
+        let call = task("Appeler", at: 9 * 60, lateAt: 9 * 60 + 15)
+        XCTAssertNil(call.missed(at: 9 * 60 + 14))
+        XCTAssertEqual(call.missed(at: 9 * 60 + 15)?.startText, "9:00")
+        XCTAssertNil(task("Lire", at: 9 * 60).missed(at: 23 * 60))
+        XCTAssertNil(event(at: 9 * 60).missed(at: 23 * 60))
+    }
+
+    /// 14:00, so the window starts at 13:00: the missed tasks that ended before it gather oldest
+    /// first; one inside it, or not missed, stays out.
+    func testMissedTasksBeforeTheWindowGatherOldestFirst() {
+        let window = TimelineWindow(now: at(14, 0))
+        let blocks = [task("Ranger", at: 10 * 60, lateAt: 10 * 60), task("Lire", at: 8 * 60), task("Appeler", at: 9 * 60, lateAt: 9 * 60),
+                      task("Écrire", at: 13 * 60 + 30, lateAt: 13 * 60 + 30)]
+        let missed = MissedTasks(blocks: blocks, before: window)
+        XCTAssertEqual(missed.shown.map(\.task.name), ["Appeler", "Ranger"])
+        XCTAssertEqual(missed.hidden, 0)
+    }
+
+    func testPastThreeMissedTasksTheLastRowCountsTheRest() {
+        let window = TimelineWindow(now: at(18, 0))
+        let blocks = (8...12).map { task("Tâche \($0)", at: $0 * 60, lateAt: $0 * 60) }
+        let missed = MissedTasks(blocks: blocks, before: window)
+        XCTAssertEqual(missed.shown.map(\.startText), ["8:00", "9:00"])
+        XCTAssertEqual(missed.hidden, 3)
+        XCTAssertEqual(MissedTasks(blocks: Array(blocks.prefix(3)), before: window).shown.count, 3)
+    }
+
+    /// Each section takes what the one above leaves; once one does not fit, « N de plus » counts
+    /// every row left out.
+    func testTheSectionsFoldInOrderWithRoomForTheRest() {
+        let fold = ListFold(counts: [2, 4, 3], height: 300)
+        XCTAssertEqual(fold.shown, [2, 3, 0])
+        XCTAssertEqual(fold.hidden, 4)
+        XCTAssertFalse(fold.isFirstShown(1))
+        let room = ListFold.firstCaption + 2 * ListFold.row + ListFold.laterCaption + ListFold.row
+        XCTAssertEqual(ListFold(counts: [0, 2, 1], height: room).shown, [0, 2, 1])
+        XCTAssertTrue(ListFold(counts: [0, 2, 1], height: room).isFirstShown(1))
+        XCTAssertEqual(ListFold(counts: [0, 0, 0], height: 300).hidden, 0)
+    }
+
+    /// Her « Continuer » row words its deadline as her task row's « DURING » pill.
+    func testAContinuingTasksDeadlineReadsAsHerTaskRowsPill() {
+        XCTAssertEqual(DuringLabel.of("pendant 3 jours"), "3 jours")
+        XCTAssertEqual(DuringLabel.of("dernier jour"), "Dernier jour")
+    }
+
     func testAnEventShowsTheHoursItSpansNotItsDrawnBlock() {
-        let dentist = AgendaBlock(item: .event(name: "Dentiste", colour: .blue), start: 15 * 60, end: 15 * 60 + 25,
-                                  labelStart: 15 * 60, labelEnd: 15 * 60 + 10, column: 0, columnCount: 1)
+        let dentist = AgendaBlock(item: .event(path: "Calendrier/Dentiste.md", name: "Dentiste", colour: .blue), start: 15 * 60, end: 15 * 60 + 25,
+                                  labelStart: 15 * 60, labelEnd: 15 * 60 + 10, column: 0, columnCount: 1, lateAt: nil)
         XCTAssertEqual(dentist.rangeText, "15:00 – 15:10")
     }
 

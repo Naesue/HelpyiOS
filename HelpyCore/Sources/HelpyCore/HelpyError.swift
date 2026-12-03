@@ -9,6 +9,8 @@ public enum HelpyError: LocalizedError, Equatable {
     case unsupportedSidecarSchema(Int)
     case dayNotPublished
     case dayRowMissing(String)
+    /// A task item of her day without the importance Helpy publishes on every one.
+    case dayImportanceMissing(String)
     case chronoNotComputed(String)
     /// Helpy's refresh published another date than the device's.
     case dayNotToday(published: String, device: String)
@@ -46,6 +48,8 @@ public enum HelpyError: LocalizedError, Equatable {
         case .unsupportedSidecarSchema(let schema): return "tasks-index.json : schéma \(schema) inconnu (attendu 2)."
         case .dayNotPublished: return "Helpy n’a pas encore publié la journée : ouvre Obsidian sur l’iPhone."
         case .dayRowMissing(let path): return "La journée de Helpy cite \(path), absent de tasks-index.json."
+        case .dayImportanceMissing(let path):
+            return "La journée de Helpy ne donne pas l’importance de \(path) : ouvre Obsidian sur l’iPhone pour qu’il la republie."
         case .chronoNotComputed(let name): return "Helpy n’a pas encore compté le chrono de « \(name) » : ouvre Obsidian sur l’iPhone."
         case .dayNotToday(let published, let device):
             return "Helpy a republié la journée du \(published) au lieu de celle du \(device)."

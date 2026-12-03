@@ -1,7 +1,7 @@
 import Foundation
 
 /// The app-group folder the app and its widget share: it holds the vault bookmark, the last
-/// habit and task tap failures, the task suggestion the small tile shows, and Helpy's parsed
+/// habit and task tap failures, her pick on the small tile (`TaskPick`), and Helpy's parsed
 /// frontmatter (`FrontmatterCache`).
 ///
 /// iloader adds the team ID to the app's bundle ID, gives the widgets the same ID plus
@@ -26,7 +26,7 @@ public struct SharedContainer {
     var bookmarkURL: URL { url.appendingPathComponent("vault.bookmark") }
     var tapFailureURL: URL { url.appendingPathComponent("last-tap-failure.txt") }
     var taskTapFailureURL: URL { url.appendingPathComponent("last-task-tap-failure.txt") }
-    var suggestionURL: URL { url.appendingPathComponent("task-suggestion.json") }
+    var taskPickURL: URL { url.appendingPathComponent("task-pick.json") }
 
     /// Remembers the folder the person picked, once it is known to be Helpy's vault.
     public func rememberVault(_ folder: URL) throws {
@@ -77,19 +77,22 @@ public struct SharedContainer {
         try text(at: taskTapFailureURL)
     }
 
-    /// Where in `day.next` the small tile's suggestion stands: back at the first once Helpy
-    /// publishes another day or another list.
-    public func suggestionIndex(for day: HelpyDay) throws -> Int {
-        guard let data = try text(at: suggestionURL).map({ Data($0.utf8) }) else { return 0 }
-        let shown = try JSONDecoder().decode(Suggestion.self, from: data)
-        return shown == Suggestion(day, index: shown.index) ? shown.index : 0
+    /// Her pick on the small tile for `day`, as she left it. One from another day is forgotten,
+    /// and a picked task that left `day.next` dropped, both for good.
+    public func taskPick(for day: HelpyDay) throws -> TaskPick {
+        let stored = try text(at: taskPickURL).map { try JSONDecoder().decode(TaskPick.self, from: Data($0.utf8)) }
+        let pick = stored?.kept(on: day) ?? TaskPick(day)
+        if pick != stored { try save(pick) }
+        return pick
     }
 
-    /// « Autre tâche »: the next one in `day.next`, the first again after the last.
-    public func showNextSuggestion(in day: HelpyDay) throws {
-        guard !day.next.isEmpty else { return }
-        let next = Suggestion(day, index: (try suggestionIndex(for: day) + 1) % day.next.count)
-        try JSONEncoder().encode(next).write(to: suggestionURL, options: .atomic)
+    /// Keeps `change` of her pick for `day`.
+    public func changeTaskPick(for day: HelpyDay, _ change: (TaskPick) -> TaskPick) throws {
+        try save(change(try taskPick(for: day)))
+    }
+
+    private func save(_ pick: TaskPick) throws {
+        try JSONEncoder().encode(pick).write(to: taskPickURL, options: .atomic)
     }
 
     private func record(_ name: String, into failureURL: URL, _ work: () throws -> Void) throws {
@@ -113,15 +116,41 @@ public struct SharedContainer {
     }
 }
 
-/// The suggestion shown, with the day and list it was counted in.
-struct Suggestion: Codable, Equatable {
-    let today: String
-    let paths: [String]
-    let index: Int
+/// What she chose on the small tile, for one day: the task she picked in `day.next`, and the page
+/// of that list while she picks.
+public struct TaskPick: Codable, Equatable {
+    public let today: String
+    /// The task she picked, nil until she does: the tile then shows `day.next`'s first.
+    public let path: String?
+    /// The page of `day.next` the tile lists while she picks, nil when it shows a task.
+    public let page: Int?
 
-    init(_ day: HelpyDay, index: Int) {
-        today = day.today
-        paths = day.next.map(\.task.path)
-        self.index = index
+    /// The list open at `page`, her pick kept.
+    public func listing(page: Int) -> TaskPick {
+        TaskPick(today: today, path: path, page: page)
+    }
+
+    /// `path` picked, the list closed.
+    public func picking(_ path: String) -> TaskPick {
+        TaskPick(today: today, path: path, page: nil)
+    }
+
+    /// The list closed, her pick kept.
+    public var closingList: TaskPick {
+        TaskPick(today: today, path: path, page: nil)
+    }
+
+    /// This pick on `day`: a new one on another day, without a task that left `day.next`.
+    func kept(on day: HelpyDay) -> TaskPick {
+        guard today == day.today else { return TaskPick(day) }
+        guard let path, !day.next.contains(where: { $0.task.path == path }) else { return self }
+        return TaskPick(today: today, path: nil, page: page)
+    }
+}
+
+extension TaskPick {
+    /// Nothing picked on `day`, no list open.
+    public init(_ day: HelpyDay) {
+        self.init(today: day.today, path: nil, page: nil)
     }
 }

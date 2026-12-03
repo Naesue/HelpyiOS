@@ -2,29 +2,35 @@ import Foundation
 
 /// Her day as Helpy published it in `_app/tasks-index.json`'s `day` (Helpy's
 /// `vault/_app/sidecar-schema.md`): every list in Helpy's order, each path joined to its task
-/// or event row. Helpy placed, ordered and dated every item; this side filters and sorts
-/// nothing. A `today` that is not the device's date still reads: `TaskVault.day(on:)` has Helpy
-/// republish it.
+/// or event row, each task with the importance level Helpy published on its item. Helpy placed,
+/// ordered and dated every item; this side filters and sorts nothing. A `today` that is not the
+/// device's date still reads: `TaskVault.day(on:)` has Helpy republish it.
 public struct HelpyDay: Equatable, Sendable {
     /// `YYYY-MM-DD`, the date Helpy built this day for.
     public let today: String
     /// When Helpy last computed the day: a status change since then is not in it.
     public let refreshedAt: Date
-    /// Tasks whose chrono runs, the newest started first.
-    public let running: [RunningTask]
-    /// The « ⏱️ Time Entry » picker's list.
+    /// Paths of her tasks whose chrono is open, the newest started first.
+    public let running: [String]
+    /// Obsidian's « en cours » band, in its order: every `doing` task of hers, chrono open or not.
+    public let enCours: [EnCoursTask]
+    /// The « ⏱️ Time Entry » picker's list, in the Today view's order.
     public let next: [NextTask]
     public let timeline: [TimelineBlock]
-    /// The Agenda's « sans heure » band.
+    /// The Agenda band's events, then the Today view's today section.
     public let noHour: [DayItem]
+    /// The Today view's « En retard ».
     public let late: [LateTask]
+    /// The Today view's « Continuer ».
+    public let continuing: [ContinuingTask]
 }
 
 public struct DayTask: Equatable, Sendable {
     public let path: String
     public let name: String
-    /// Absent when the note has none: Helpy's rules, not this side, say what that means.
-    public let importance: Int?
+    /// The level her task rows tint it with, as Helpy published it on the day's item
+    /// (`TaskFieldRules.importance`), a note without `importance` included.
+    public let importance: Int
     public let status: String
 }
 
@@ -38,8 +44,6 @@ public struct DayEvent: Equatable, Sendable {
 public enum DayItem: Equatable, Sendable {
     case task(DayTask)
     case event(DayEvent)
-    /// A deadline falling today on a task scheduled another day.
-    case due(DayTask)
 }
 
 /// A block of the Agenda's grid. Minutes count from local midnight of `HelpyDay.today`.
@@ -54,13 +58,24 @@ public struct TimelineBlock: Equatable, Sendable {
     /// Its column among the `columnCount` its overlapping blocks share.
     public let column: Int
     public let columnCount: Int
+    /// For a task, the minute from which Helpy counts it as missed (`AgendaDayRules.missedFrom`);
+    /// nil for an event, and for a task done or one she is on.
+    public let lateAt: Int?
 }
 
-public struct RunningTask: Equatable, Sendable {
+/// A task of the « en cours » band, with what the band's pill shows for it.
+public struct EnCoursTask: Equatable, Sendable {
     public let task: DayTask
-    public let openStart: Date
-    /// Closed sessions only: the open one adds `now - openStart`.
-    public let closedTotalMs: Int
+    public let chrono: EnCoursChrono
+}
+
+public enum EnCoursChrono: Equatable, Sendable {
+    /// Counting from `openStart`, over `closedTotalMs` of closed sessions.
+    case open(openStart: Date, closedTotalMs: Int)
+    /// Paused, standing still at the band's « Temps passé » of the task and every task under it.
+    case paused(workedMinutes: Double)
+    /// No chrono at all, as for a task she set `doing` by hand: the band's « — ».
+    case notStarted
 }
 
 public struct NextTask: Equatable, Sendable {
@@ -76,20 +91,30 @@ public struct LateTask: Equatable, Sendable {
     public let daysLate: Int
 }
 
+/// A task of the Today view's « Continuer »: scheduled before today, due today or later.
+public struct ContinuingTask: Equatable, Sendable {
+    public let task: DayTask
+    /// Helpy's `dueCountdown` of its row (« pendant 3 jours », « dernier jour »), nil when Helpy
+    /// gives none.
+    public let dueCountdown: String?
+}
+
 extension HelpyDay {
     init(_ payload: Sidecar.DayPayload) throws {
         guard let day = payload.day else { throw HelpyError.dayNotPublished }
         let rows = DayRows(tasks: payload.tasks, events: payload.events)
         today = payload.today
         refreshedAt = try IndexDate.parse(payload.refreshedAt, field: "refreshedAt")
-        running = try day.running.map { try rows.running($0) }
-        next = try day.next.map { NextTask(task: try rows.task($0.path), start: $0.start, daysLate: $0.daysLate) }
+        running = day.running
+        enCours = try day.enCours.map { try rows.enCours($0) }
+        next = try day.next.map { NextTask(task: try rows.task($0.path, importance: $0.importance), start: $0.start, daysLate: $0.daysLate) }
         timeline = try day.timeline.map {
-            TimelineBlock(item: try rows.item($0.kind, $0.path), start: $0.start, end: $0.end, labelStart: $0.labelStart, labelEnd: $0.labelEnd,
-                          column: $0.col, columnCount: $0.n)
+            TimelineBlock(item: try rows.item($0.kind, $0.path, importance: $0.importance), start: $0.start, end: $0.end, labelStart: $0.labelStart,
+                          labelEnd: $0.labelEnd, column: $0.col, columnCount: $0.n, lateAt: $0.lateAt)
         }
-        noHour = try day.noHour.map { try rows.item($0.kind, $0.path) }
-        late = try day.late.map { LateTask(task: try rows.task($0.path), daysLate: $0.daysLate) }
+        noHour = try day.noHour.map { try rows.item($0.kind, $0.path, importance: $0.importance) }
+        late = try day.late.map { LateTask(task: try rows.task($0.path, importance: $0.importance), daysLate: $0.daysLate) }
+        continuing = try day.continuing.map { try rows.continuing($0) }
     }
 }
 
@@ -98,23 +123,36 @@ struct DayRows {
     let tasks: [TaskRow]
     let events: [EventRow]
 
-    func item(_ kind: DaySection.Kind, _ path: String) throws -> DayItem {
+    /// A task item carries the importance Helpy published for it; an event has none.
+    func item(_ kind: DaySection.Kind, _ path: String, importance: Int?) throws -> DayItem {
         switch kind {
-        case .task: return .task(try task(path))
-        case .due: return .due(try task(path))
+        case .task:
+            guard let importance else { throw HelpyError.dayImportanceMissing(path) }
+            return .task(try task(path, importance: importance))
         case .event: return .event(DayEvent(try indexRow(path, in: events)))
         }
     }
 
-    func task(_ path: String) throws -> DayTask {
-        DayTask(try indexRow(path, in: tasks))
+    func task(_ path: String, importance: Int) throws -> DayTask {
+        DayTask(try indexRow(path, in: tasks), importance: importance)
+    }
+
+    func enCours(_ item: DaySection.EnCours) throws -> EnCoursTask {
+        let task = try task(item.path, importance: item.importance)
+        guard item.isChronoOpen else { return EnCoursTask(task: task, chrono: item.workedMinutes.map(EnCoursChrono.paused(workedMinutes:)) ?? .notStarted) }
+        return EnCoursTask(task: task, chrono: try openChrono(of: item.path))
+    }
+
+    func continuing(_ item: DaySection.Continuing) throws -> ContinuingTask {
+        let row = try indexRow(item.path, in: tasks)
+        return ContinuingTask(task: DayTask(row, importance: item.importance), dueCountdown: row.dueCountdown)
     }
 
     /// A row a status patch appended has no chrono fields until the next full refresh.
-    func running(_ path: String) throws -> RunningTask {
+    private func openChrono(of path: String) throws -> EnCoursChrono {
         let row = try indexRow(path, in: tasks)
         guard let openStart = row.openStart, let closedTotalMs = row.closedTotalMs else { throw HelpyError.chronoNotComputed(row.name) }
-        return RunningTask(task: DayTask(row), openStart: try IndexDate.parse(openStart, field: "_openStart"), closedTotalMs: closedTotalMs)
+        return .open(openStart: try IndexDate.parse(openStart, field: "_openStart"), closedTotalMs: closedTotalMs)
     }
 
     private func indexRow<Row: IndexRow>(_ path: String, in rows: [Row]) throws -> Row {
@@ -128,8 +166,8 @@ protocol IndexRow {
 }
 
 extension DayTask {
-    init(_ row: TaskRow) {
-        self.init(path: row.path, name: row.name, importance: row.importance, status: row.status)
+    init(_ row: TaskRow, importance: Int) {
+        self.init(path: row.path, name: row.name, importance: importance, status: row.status)
     }
 }
 
@@ -137,13 +175,13 @@ extension DayTask {
 struct TaskRow: Decodable, IndexRow {
     let path: String
     let name: String
-    let importance: Int?
     let status: String
+    let dueCountdown: String?
     let openStart: String?
     let closedTotalMs: Int?
 
     enum CodingKeys: String, CodingKey {
-        case path, name, importance, status
+        case path, name, status, dueCountdown
         case openStart = "_openStart"
         case closedTotalMs = "_closedTotalMs"
     }
@@ -169,7 +207,7 @@ struct EventRow: Decodable, IndexRow {
 /// The index's `day` section, as `DaySidecarCollector` writes it.
 struct DaySection: Decodable {
     enum Kind: String, Decodable {
-        case task, event, due
+        case task, event
     }
 
     struct Placed: Decodable {
@@ -181,29 +219,56 @@ struct DaySection: Decodable {
         let labelEnd: Int
         let col: Int
         let n: Int
+        /// A task's alone, as is `lateAt`.
+        let importance: Int?
+        let lateAt: Int?
     }
 
     struct Banded: Decodable {
         let path: String
         let kind: Kind
+        /// A task's alone.
+        let importance: Int?
     }
 
     struct Late: Decodable {
         let path: String
         let daysLate: Int
+        let importance: Int
+    }
+
+    struct Continuing: Decodable {
+        let path: String
+        let importance: Int
     }
 
     struct Next: Decodable {
         let path: String
         let start: Int?
         let daysLate: Int?
+        let importance: Int
+    }
+
+    struct EnCours: Decodable {
+        let path: String
+        let importance: Int
+        let isChronoOpen: Bool
+        /// Helpy's `_pausedWorkedMinutes`, which a time entry's `duration` can make fractional.
+        let workedMinutes: Double?
     }
 
     let timeline: [Placed]
     let noHour: [Banded]
     let late: [Late]
+    let continuing: [Continuing]
     let next: [Next]
     let running: [String]
+    let enCours: [EnCours]
+
+    enum CodingKeys: String, CodingKey {
+        case timeline, noHour, late, next, running, enCours
+        case continuing = "continue"
+    }
 }
 
 /// ISO 8601 times in the index. `_openStart` is the time entry's own `start:` as she or Helpy

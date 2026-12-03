@@ -3,8 +3,9 @@ import HelpyCore
 import SwiftUI
 import WidgetKit
 
-/// The large tile of `maquette.html` (`#grand-agenda`): today's timeline beside « En retard » and
-/// « Sans heure », every card and row in the Carnet look on the paper, which follows the theme.
+/// The large tile of `maquette.html` (`#grand-agenda`): today's timeline beside « En retard »,
+/// « Dans la journée » and « Continuer », every card and row in the Carnet look on the paper,
+/// which follows the theme.
 struct AgendaTileView: View {
     let entry: AgendaEntry
 
@@ -20,7 +21,7 @@ struct AgendaTileView: View {
                 }
                 HStack(alignment: .top, spacing: 12) {
                     AgendaTimeline(blocks: tile.blocks, window: TimelineWindow(now: entry.date))
-                    AgendaList(late: tile.late, noHour: tile.noHour)
+                    AgendaList(sections: tile.sections, running: tile.running)
                 }
                 .padding(.top, 10)
             }
@@ -65,16 +66,20 @@ private struct AgendaHeader: View {
     }()
 }
 
-/// The timeline, then a card for her timed tasks that start after it.
+/// Her missed tasks from before the timeline, the timeline, then a card for her timed tasks that
+/// start after it.
 private struct AgendaTimeline: View {
     let blocks: [AgendaBlock]
     let window: TimelineWindow
 
     var body: some View {
         VStack(spacing: 6) {
+            let missed = MissedTasks(blocks: blocks, before: window)
+            if !missed.shown.isEmpty { MissedTasksList(missed: missed) }
             TimelineGrid(blocks: blocks, window: window)
             if let later = LaterTasks(blocks: blocks, after: window) { LaterTasksCard(later: later) }
         }
+        .animation(.taskDone, value: blocks.map(\.id))
     }
 }
 
@@ -89,16 +94,64 @@ private struct TimelineGrid: View {
             let scale = TimelineScale(window: window, size: space.size)
             ZStack(alignment: .topLeading) {
                 ForEach(window.hours, id: \.self) { HourMark(hour: $0, scale: scale) }
-                ForEach(blocks.indices, id: \.self) { index in
-                    let frame = scale.frame(of: blocks[index])
-                    BlockCard(block: blocks[index], isPast: blocks[index].end <= window.nowMinutes)
+                ForEach(blocks, id: \.id) { block in
+                    let frame = scale.frame(of: block)
+                    BlockCard(block: block, missed: block.missed(at: window.nowMinutes), hasEnded: block.end <= window.nowMinutes)
                         .frame(width: frame.width, height: frame.height)
                         .offset(x: frame.minX, y: frame.minY)
+                        .transition(.taskDone)
                 }
                 NowLine(width: scale.width - TimelineScale.gutter).offset(x: TimelineScale.gutter, y: scale.y(window.nowMinutes) - NowLine.dot / 2)
             }
         }
         .clipped()
+    }
+}
+
+/// Her tasks Helpy counts as missed whose block ended before the timeline, oldest first. Past
+/// `maxRows`, the last row counts the rest, so the timeline keeps most of the column.
+struct MissedTasks {
+    static let maxRows = 3
+
+    let shown: [MissedTask]
+    let hidden: Int
+
+    init(blocks: [AgendaBlock], before window: TimelineWindow) {
+        let missed = blocks.filter { $0.end <= window.firstMinute }.compactMap { $0.missed(at: window.nowMinutes) }.sorted { $0.start < $1.start }
+        shown = Array(missed.prefix(missed.count > Self.maxRows ? Self.maxRows - 1 : Self.maxRows))
+        hidden = missed.count - shown.count
+    }
+}
+
+/// « 9:00 Titre », compact reddish rows above the timeline, in line with its blocks.
+private struct MissedTasksList: View {
+    let missed: MissedTasks
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            ForEach(missed.shown, id: \.task.path) { MissedRow(missed: $0).transition(.taskDone) }
+            if missed.hidden > 0 {
+                Text("+\(missed.hidden) manquées").font(HelpyFont.text.size(11.5)).foregroundStyle(PaperInk.late).padding(.leading, 10)
+            }
+        }
+        .padding(.leading, TimelineScale.blockInset)
+    }
+}
+
+private struct MissedRow: View {
+    let missed: MissedTask
+
+    var body: some View {
+        ObsidianButton(url: missed.task.link) {
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                Text(missed.startText).font(HelpyFont.hour.size(11)).monospacedDigit().foregroundStyle(PaperInk.late)
+                Text(missed.task.name).font(HelpyFont.bold.size(12)).foregroundStyle(PaperInk.title).lineLimit(1)
+            }
+            .padding(EdgeInsets(top: 3, leading: 9, bottom: 3, trailing: 6))
+            .frame(maxWidth: .infinity, minHeight: 22, alignment: .leading)
+            .carnetCard(PaperInk.late)
+        }
+        .accessibilityLabel("Manquée à \(missed.startText) : \(missed.task.name)")
     }
 }
 
@@ -213,24 +266,31 @@ private struct NowLine: View {
     }
 }
 
-/// A timed task (ring and title) or event (title and hours), faded once it has ended. A short
-/// block shows the top of its title, cut by the card. An event's hours are the ones it really
-/// spans, never its block, which Helpy stretches to 25 minutes.
+/// A timed task (ring and title) or event (title and hours), faded once it has ended. A task
+/// Helpy counts as missed is reddish instead, with its hour, and never fades. A short block shows
+/// the top of its title, cut by the card. An event's hours are the ones it really spans, never its
+/// block, which Helpy stretches to 25 minutes.
 private struct BlockCard: View {
     let block: AgendaBlock
-    let isPast: Bool
+    let missed: MissedTask?
+    let hasEnded: Bool
 
     var body: some View {
         HStack(alignment: .top, spacing: 6) {
             switch block.item {
             case .task(let task):
-                RingButton(task: task, size: 15).padding(.top, 1)
+                DoneToggle(task: task, size: 15) { Ring(colour: task.colours.face) }.padding(.top, 1)
                 ObsidianButton(url: task.link) {
-                    Text(task.name).font(HelpyFont.bold.size(12.5)).foregroundStyle(PaperInk.title)
-                        .lineLimit(2).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                    HStack(alignment: .firstTextBaseline, spacing: 5) {
+                        if let missed {
+                            Text(missed.startText).font(HelpyFont.hour.size(11)).monospacedDigit().foregroundStyle(PaperInk.late)
+                        }
+                        Text(task.name).font(HelpyFont.bold.size(12.5)).foregroundStyle(PaperInk.title)
+                            .lineLimit(2).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
-            case .event(let name, _):
+            case .event(_, let name, _):
                 VStack(alignment: .leading, spacing: 0) {
                     Text(name).font(HelpyFont.bold.size(12.5)).foregroundStyle(PaperInk.title).lineLimit(1)
                     Text(block.rangeText)
@@ -241,8 +301,8 @@ private struct BlockCard: View {
         }
         .padding(EdgeInsets(top: 3, leading: 9, bottom: 3, trailing: 6))
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .carnetCard(block.item.colour)
-        .opacity(isPast ? 0.5 : 1)
+        .carnetCard(missed == nil ? block.item.colour : PaperInk.late)
+        .opacity(hasEnded && missed == nil ? 0.5 : 1)
     }
 }
 
@@ -259,63 +319,71 @@ private struct LaterTasksCard: View {
     }
 }
 
-/// « En retard », then « Sans heure », as many rows as the column holds, then « N de plus ».
+/// Her sections in the Today view's order, as many rows as the column holds, then « N de plus ».
+/// A ticked row leaves as Helpy's do, and the rows below it move up.
 private struct AgendaList: View {
-    let late: [AgendaRow]
-    let noHour: [AgendaRow]
+    let sections: [AgendaSection]
+    let running: Set<String>
 
     var body: some View {
         GeometryReader { space in
-            let fold = ListFold(late: late.count, noHour: noHour.count, height: space.size.height)
+            let fold = ListFold(counts: sections.map(\.rows.count), height: space.size.height)
             VStack(alignment: .leading, spacing: 4) {
-                if fold.late > 0 {
-                    Caption(text: "En retard", ink: PaperInk.late).padding(.top, 4)
-                    ForEach(0..<fold.late, id: \.self) { AgendaListRow(row: late[$0]) }
-                }
-                if fold.noHour > 0 {
-                    Caption(text: "Sans heure", ink: PaperInk.muted).padding(.top, fold.late > 0 ? 8 : 4)
-                    ForEach(0..<fold.noHour, id: \.self) { AgendaListRow(row: noHour[$0]) }
+                ForEach(sections.indices, id: \.self) { index in
+                    if fold.shown[index] > 0 {
+                        Caption(text: sections[index].title, ink: sections[index].ink).padding(.top, fold.isFirstShown(index) ? 4 : 8)
+                        ForEach(Array(sections[index].rows.prefix(fold.shown[index])), id: \.id) { row in
+                            AgendaListRow(row: row, canStart: !running.contains(row.id)).transition(.taskDone)
+                        }
+                    }
                 }
                 if fold.hidden > 0 {
                     Text("\(fold.hidden) de plus").font(HelpyFont.text.size(11.5)).foregroundStyle(PaperInk.muted)
                         .padding(.leading, 28).padding(.top, 4)
                 }
-                if late.isEmpty && noHour.isEmpty {
-                    Text("Rien en retard ni sans heure").font(HelpyFont.text.size(12)).foregroundStyle(PaperInk.muted).padding(.top, 4)
+                if sections.allSatisfy(\.rows.isEmpty) {
+                    Text("Rien en retard, rien dans la journée").font(HelpyFont.text.size(12)).foregroundStyle(PaperInk.muted).padding(.top, 4)
                 }
             }
             .frame(width: space.size.width, alignment: .topLeading)
+            .animation(.taskDone, value: sections.flatMap { $0.rows.map(\.id) })
         }
     }
 }
 
-/// How many rows of each list the column holds, « En retard » first, with room for « N de plus »
-/// when some do not fit. A widget cannot measure its rows, so each counts at its tallest (a
-/// two-line title): a gap at the bottom reads better than a row cut in half.
+/// How many rows of each section the column holds, in order, with room for « N de plus » when
+/// some do not fit. A widget cannot measure its rows, so each counts at its tallest (a two-line
+/// title): a gap at the bottom reads better than a row cut in half.
 struct ListFold {
     static let row: CGFloat = 44
     static let firstCaption: CGFloat = 25
-    static let secondCaption: CGFloat = 29
+    static let laterCaption: CGFloat = 29
     static let more: CGFloat = 22
 
-    let late: Int
-    let noHour: Int
+    /// The rows shown of each section.
+    let shown: [Int]
     let hidden: Int
 
-    init(late: Int, noHour: Int, height: CGFloat) {
-        var shown = Self.fit(late: late, noHour: noHour, room: height)
-        if shown.late + shown.noHour < late + noHour {
-            shown = Self.fit(late: late, noHour: noHour, room: height - Self.more)
-        }
-        self.late = shown.late
-        self.noHour = shown.noHour
-        hidden = late + noHour - shown.late - shown.noHour
+    init(counts: [Int], height: CGFloat) {
+        let total = counts.reduce(0, +)
+        var shown = Self.fit(counts, room: height)
+        if shown.reduce(0, +) < total { shown = Self.fit(counts, room: height - Self.more) }
+        self.shown = shown
+        hidden = total - shown.reduce(0, +)
     }
 
-    private static func fit(late: Int, noHour: Int, room: CGFloat) -> (late: Int, noHour: Int) {
+    /// No section above it shows a row, so its caption opens the column.
+    func isFirstShown(_ index: Int) -> Bool {
+        shown[..<index].allSatisfy { $0 == 0 }
+    }
+
+    private static func fit(_ counts: [Int], room: CGFloat) -> [Int] {
         var room = room
-        let shownLate = take(late, caption: firstCaption, room: &room)
-        return (shownLate, take(noHour, caption: shownLate > 0 ? secondCaption : firstCaption, room: &room))
+        var shown: [Int] = []
+        for count in counts {
+            shown.append(take(count, caption: shown.contains { $0 > 0 } ? laterCaption : firstCaption, room: &room))
+        }
+        return shown
     }
 
     private static func take(_ count: Int, caption: CGFloat, room: inout CGFloat) -> Int {
@@ -336,21 +404,22 @@ private struct Caption: View {
     }
 }
 
-/// A Carnet row: ring, title, days late, triangle. An event row has only its title.
+/// A Carnet row: ring, title, then its days late, or its deadline under a one-line title in
+/// « Continuer », and the triangle unless its chrono runs. An event row has only its title.
 private struct AgendaListRow: View {
     let row: AgendaRow
+    let canStart: Bool
 
     var body: some View {
         HStack(spacing: 6) {
             switch row.item {
             case .task(let task):
-                RingButton(task: task, size: 20)
-                ObsidianButton(url: task.link) { title }
+                DoneToggle(task: task, size: 20) { Ring(colour: task.colours.face) }
+                ObsidianButton(url: task.link) { label }
                 lateness
-                StartButton(task: task)
+                if canStart { StartButton(task: task) }
             case .event:
-                title
-                lateness
+                label
             }
         }
         .padding(EdgeInsets(top: 3, leading: 10, bottom: 3, trailing: 4))
@@ -358,30 +427,40 @@ private struct AgendaListRow: View {
         .carnetCard(row.item.colour)
     }
 
-    private var title: some View {
+    @ViewBuilder private var label: some View {
+        if case .during(let deadline)? = row.note {
+            VStack(alignment: .leading, spacing: 1) {
+                title(lines: 1)
+                HStack(spacing: 3) {
+                    Image(systemName: "deskclock.fill").font(.system(size: 9))
+                    Text(deadline).font(HelpyFont.bold.size(11)).monospacedDigit()
+                }
+                .foregroundStyle(PaperInk.muted)
+            }
+        } else {
+            title(lines: 2)
+        }
+    }
+
+    private func title(lines: Int) -> some View {
         Text(row.item.name).font(HelpyFont.text.size(13.5)).foregroundStyle(PaperInk.title)
-            .lineLimit(2).multilineTextAlignment(.leading)
+            .lineLimit(lines).multilineTextAlignment(.leading)
             .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     @ViewBuilder private var lateness: some View {
-        if let daysLate = row.daysLate {
+        if case .daysLate(let daysLate)? = row.note {
             Text("\(daysLate) j").font(HelpyFont.bold.size(11)).monospacedDigit().foregroundStyle(PaperInk.late).fixedSize()
         }
     }
 }
 
-/// The ring: the task is done.
-private struct RingButton: View {
-    let task: TileTask
-    let size: CGFloat
+/// Helpy's ring in the task's colour, the done toggle unticked.
+struct Ring: View {
+    let colour: Color
 
     var body: some View {
-        Button(intent: CompleteTaskIntent(path: task.path, taskName: task.name)) {
-            Circle().strokeBorder(task.colours.face, lineWidth: 2).frame(width: size, height: size)
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel("Terminer : \(task.name)")
+        Circle().strokeBorder(colour, lineWidth: 2)
     }
 }
 

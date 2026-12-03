@@ -94,16 +94,73 @@ struct CompleteTaskIntent: AppIntent {
     }
 }
 
-/// « Autre tâche »: the small tile shows the next task of Helpy's list, in place. It runs none of
-/// Helpy's actions, so it leaves the banner of a tap that failed: only a Helpy action clears it.
-struct NextSuggestionIntent: AppIntent {
-    static let title: LocalizedStringResource = "Autre tâche"
+/// The small tile's list (« Choisir ») and her pick in it, kept in the app group (`TaskPick`).
+/// None runs Helpy's actions, so each leaves the banner of a tap that failed: only a Helpy action
+/// clears it. Each reads her day through `TaskVault.day(on:)`, so after midnight it works in the
+/// new day, never in yesterday's list.
+enum TaskPicking {
+    static func change(_ edit: (TaskPick, HelpyDay) -> TaskPick) throws {
+        let container = try SharedContainer.current()
+        defer { WidgetCenter.shared.reloadTimelines(ofKind: SmallTaskWidget.kind) }
+        try container.withTaskVault { vault in
+            let day = try vault.day(on: Date())
+            try container.changeTaskPick(for: day) { edit($0, day) }
+        }
+    }
+}
+
+/// « Choisir »: the small tile lists `day.next` from its first page.
+struct OpenPickerIntent: AppIntent {
+    static let title: LocalizedStringResource = "Choisir une tâche"
     static let isDiscoverable = false
 
     func perform() async throws -> some IntentResult {
-        let container = try SharedContainer.current()
-        defer { TaskTap.reloadTiles() }
-        try container.withTaskVault { try container.showNextSuggestion(in: $0.day()) }
+        try TaskPicking.change { pick, _ in pick.listing(page: 0) }
+        return .result()
+    }
+}
+
+/// ▼: the list's next page, the first again after the last. A ▼ drawn before the list closed (a
+/// new day) leaves the tile as it now is.
+struct NextPickerPageIntent: AppIntent {
+    static let title: LocalizedStringResource = "Tâches suivantes"
+    static let isDiscoverable = false
+
+    func perform() async throws -> some IntentResult {
+        try TaskPicking.change { pick, day in
+            guard let page = pick.page else { return pick }
+            return pick.listing(page: PickerPage.after(page, count: day.next.count))
+        }
+        return .result()
+    }
+}
+
+/// ✕: back to the tile's task, her pick kept.
+struct ClosePickerIntent: AppIntent {
+    static let title: LocalizedStringResource = "Fermer la liste"
+    static let isDiscoverable = false
+
+    func perform() async throws -> some IntentResult {
+        try TaskPicking.change { pick, _ in pick.closingList }
+        return .result()
+    }
+}
+
+/// A title of the list: that task becomes the tile's, and the list closes.
+struct PickTaskIntent: AppIntent {
+    static let title: LocalizedStringResource = "Choisir cette tâche"
+    static let isDiscoverable = false
+
+    @Parameter(title: "Note") var path: String
+
+    init() {}
+
+    init(path: String) {
+        self.path = path
+    }
+
+    func perform() async throws -> some IntentResult {
+        try TaskPicking.change { pick, _ in pick.picking(path) }
         return .result()
     }
 }

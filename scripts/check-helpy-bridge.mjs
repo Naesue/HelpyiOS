@@ -4,8 +4,8 @@
 // since they use stand-in modules: a renamed registry entry, a new dependency the iPhone
 // does not provide, a changed adapter port, a service Helpy reaches through
 // window.customJS without declaring it. Each bridge boots over the boot they share
-// (HelpyContainer); HabitBridge and TaskFieldBridge run as is, TaskBridge over ObsidianApp's
-// shim in a bare context (no console, timers or crypto, like JavaScriptCore).
+// (HelpyContainer); HabitBridge runs as is, TaskBridge over ObsidianApp's shim in a bare
+// context (no console, timers or crypto, like JavaScriptCore).
 // It also compiles the SCSS that Widget/Palette.swift mirrors and names every colour that
 // drifted.
 //
@@ -37,7 +37,6 @@ const helpyContainer = marked("HelpyContainer.swift", "CONTAINER");
 /// A bridge for this realm, over the shared boot as HelpyRuntime evaluates it first.
 const bridgeOver = (file) => new Function(`${helpyContainer}\nreturn ${marked(file, "BRIDGE")}`)();
 const bootHabitAction = bridgeOver("HabitBridge.swift");
-const bootTaskFieldRules = bridgeOver("TaskFieldBridge.swift");
 const obsidianApp = marked("ObsidianApp.swift", "OBSIDIAN");
 const taskBridge = marked("TaskBridge.swift", "BRIDGE");
 
@@ -124,6 +123,13 @@ class MemoryVault {
     return { folder: stat.isDirectory(), mtime: Math.floor(stat.mtimeMs), size: stat.size };
   }
 
+  /// A folder on disk, as `statOf` follows it: a Helpy worktree links MAIN's live note folders,
+  /// which a Dirent sees as links, not folders.
+  static isFolder(entry, path) {
+    if (entry.isDirectory()) return true;
+    return entry.isSymbolicLink() && existsSync(join(vault, path)) && statSync(join(vault, path)).isDirectory();
+  }
+
   read(path) {
     this.readPaths.add(path);
     if (this.written.has(path)) return this.written.get(path).text;
@@ -145,7 +151,10 @@ class MemoryVault {
     assert.ok(this.statOf(path)?.folder, `${path}: no such folder`);
     const children = new Map();
     if (this.isOnDisk(path) && existsSync(join(vault, path))) {
-      for (const entry of readdirSync(join(vault, path), { withFileTypes: true })) children.set(path ? `${path}/${entry.name}` : entry.name, entry.isDirectory());
+      for (const entry of readdirSync(join(vault, path), { withFileTypes: true })) {
+        const child = path ? `${path}/${entry.name}` : entry.name;
+        children.set(child, MemoryVault.isFolder(entry, child));
+      }
     }
     for (const folder of this.folders) if (parentOf(folder) === path) children.set(folder, true);
     for (const note of this.written.keys()) if (parentOf(note) === path) children.set(note, false);
@@ -164,7 +173,7 @@ class MemoryVault {
       for (const entry of readdirSync(join(vault, folder), { withFileTypes: true })) {
         const path = folder ? `${folder}/${entry.name}` : entry.name;
         if (entry.name.startsWith(".")) continue;
-        if (entry.isDirectory()) walk(path);
+        if (MemoryVault.isFolder(entry, path)) walk(path);
         else if (path.endsWith(".md")) notes[path.normalize("NFC")] = this.statOf(path);
       }
     };
@@ -294,6 +303,8 @@ const PALETTE_SOURCES = {
   "Palette.mutedInk": ["colors-semantic", "light-dark($helpy-ink-muted-light, $helpy-ink-muted-dark)"],
   "Palette.hairline": ["colors-semantic", "light-dark($helpy-line-light, $helpy-line-dark)"],
   "Palette.nowLine": ["colors-semantic", "$helpy-rose"],
+  "Palette.done": ["colors-semantic", "$helpy-teal"],
+  "Palette.onDone": ["tokens-figma.generated", "$neutrals-light-100"],
   "Palette.OverduePill.from": ["colors-palette", "map.get($pill-variants, overdue, from)"],
   "Palette.OverduePill.to": ["colors-palette", "map.get($pill-variants, overdue, to)"],
   "Palette.OverduePill.soften": ["colors-palette", "$pill-tone-soften"],
@@ -392,12 +403,6 @@ const cases = {
     await assert.rejects(action.increment("yoga"), /inconnue/);
     await assert.rejects(action.increment("reading"), /Note du jour introuvable/);
   },
-  "a tile's tint is Helpy's importance, a note without one included": async () => {
-    const fields = await bootTaskFieldRules({ read: (path) => readFileSync(join(vault, path), "utf8") });
-    assert.equal(await fields.importance(JSON.stringify({ importance: 3 })), 3);
-    const missing = await fields.importance("{}");
-    assert.ok(Number.isInteger(missing) && missing >= 0 && missing <= 4, `a note without importance: ${missing}, outside Palette.importance`);
-  },
   "a start opens Helpy's chrono and moves her task from next to running": async () => {
     const day = dayVault();
     frozenNow = morning;
@@ -450,6 +455,22 @@ const cases = {
     const entries = day.timeEntries();
     assert.ok(entries.length === 1 && entries[0].end, `its chrono: ${JSON.stringify(entries)}`);
     assert.deepEqual(listsHolding(after, weekly), []);
+  },
+  "a task she set doing by hand stands still in her « en cours », starts once, then is refused": async () => {
+    const day = dayVault();
+    const lessive = `${parentOf(day.herTask)}/lessive.md`;
+    day.memory.add(lessive, note({ type: "task", name: "Lessive", status: "doing", scheduled: localDate(morning) }));
+    frozenNow = morning;
+    const enCoursItem = (published) => published.enCours.find((item) => item.path === lessive);
+    const before = await tap(day.memory);
+    const standing = enCoursItem(before);
+    assert.ok(standing && !standing.isChronoOpen && standing.workedMinutes === null, `before: ${JSON.stringify(standing)}`);
+    assert.ok(Number.isInteger(standing.importance) && standing.importance >= 0 && standing.importance <= 4,
+      `a note without importance tints at ${standing.importance}, outside Palette.importance`);
+    assert.ok(!before.running.includes(lessive), `before, running: ${before.running}`);
+    const after = await tap(day.memory, "start", lessive);
+    assert.ok(enCoursItem(after)?.isChronoOpen && after.running.includes(lessive), `after: ${JSON.stringify(enCoursItem(after))}, running ${after.running}`);
+    await assert.rejects(tap(day.memory, "start", lessive), /déjà en cours/);
   },
   "a refresh alone republishes her day after midnight": async () => {
     const day = dayVault();
@@ -561,13 +582,14 @@ const timingCases = {
     assert.ok(process.execArgv.includes("--jitless"), "--timing measures what the iPhone runs: node --jitless scripts/check-helpy-bridge.mjs --timing");
     frozenNow = new RealDate();
     const startedAt = performance.now();
-    await tapProbe(probeVault(MemoryVault));
+    const memory = await tapProbe(probeVault(MemoryVault));
     const ms = Math.round(performance.now() - startedAt);
+    const notes = Object.keys(JSON.parse(memory.markdownFiles())).length;
     const heapMB = await heapGrowthMB();
     const heap = `V8 heap +${heapMB.toFixed(1)} MB at its peak${globalThis.gc ? "" : " (no --expose-gc: the baseline was not collected first)"}, a proxy for JavaScriptCore's`;
-    assert.ok(ms < JITLESS_BUDGET_MS, `${ms} ms, over the ${JITLESS_BUDGET_MS} ms budget`);
-    assert.ok(heapMB < HEAP_BUDGET_MB, `${heap}, over the extension's ${HEAP_BUDGET_MB} MB`);
-    return `${ms} ms (budget ${JITLESS_BUDGET_MS} ms); ${heap} (budget ${HEAP_BUDGET_MB} MB)`;
+    assert.ok(ms < JITLESS_BUDGET_MS, `${notes} notes: ${ms} ms, over the ${JITLESS_BUDGET_MS} ms budget`);
+    assert.ok(heapMB < HEAP_BUDGET_MB, `${notes} notes: ${heap}, over the extension's ${HEAP_BUDGET_MB} MB`);
+    return `${notes} notes, ${ms} ms (budget ${JITLESS_BUDGET_MS} ms); ${heap} (budget ${HEAP_BUDGET_MB} MB)`;
   },
 };
 
