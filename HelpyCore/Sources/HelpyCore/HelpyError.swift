@@ -8,6 +8,7 @@ public enum HelpyError: LocalizedError, Equatable {
     case notHelpyVault(String)
     case unsupportedSidecarSchema(Int)
     case dayNotPublished
+    case dayWrittenByOlderHelpy(written: Int?, needed: Int)
     case dayRowMissing(String)
     /// A task item of her day without the importance Helpy publishes on every one.
     case dayImportanceMissing(String)
@@ -48,6 +49,8 @@ public enum HelpyError: LocalizedError, Equatable {
         case .notHelpyVault(let path): return "Ce dossier n’est pas le coffre Helpy : \(path) introuvable."
         case .unsupportedSidecarSchema(let schema): return "tasks-index.json : schéma \(schema) inconnu (attendu 2)."
         case .dayNotPublished: return "Helpy n’a pas encore publié la journée : ouvre Obsidian sur l’iPhone."
+        case .dayWrittenByOlderHelpy(let written, let needed):
+            return "tasks-index.json vient d’un Helpy plus ancien (version \(written.map(String.init) ?? "absente"), l’app lit la \(needed)) : ouvre Obsidian sur l’iPhone pour le republier."
         case .dayRowMissing(let path): return "La journée de Helpy cite \(path), absent de tasks-index.json."
         case .dayImportanceMissing(let path):
             return "La journée de Helpy ne donne pas l’importance de \(path) : ouvre Obsidian sur l’iPhone pour qu’il la republie."

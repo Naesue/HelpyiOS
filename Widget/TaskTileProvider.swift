@@ -59,6 +59,7 @@ struct DayEntry<Content>: TimelineEntry {
             let container = try SharedContainer.current()
             let content = try container.withTaskVault { try draw($0, container) }
             let notices = [try container.lastTaskTapFailure(), SigningNotice.warning(at: now)].compactMap { $0 }
+            HelpyLog.tiles.log("\(String(describing: Content.self), privacy: .public) loaded")
             return DayEntry(date: now, state: .loaded(content), notices: notices)
         } catch {
             let failure = HelpyError.describe(error)

@@ -65,6 +65,26 @@ enum Palette {
         }
     }
 
+    /// Obsidian's « + » on the phone (`.helpy-global-nav__add`): `nav-add-paint` (`tools/_mixins.scss`),
+    /// a gradient at `angle` degrees from `paint` to `paintDeep`, the wash's inner pool of `pool`
+    /// at `poolStrength` over `poolWidth`, and a white « + ».
+    enum AddButton {
+        /// `$nav-add-paint`
+        static let paint = Color(hex: 0x8FBAC2)
+        /// `$nav-add-paint-deep`
+        static let paintDeep = Color(hex: 0x5B8B96)
+        /// `$nav-add-angle`
+        static let angle = 138.0
+        /// `$nav-add-pool`
+        static let pool = Color(hex: 0x2D4A50)
+        /// `$wash-pool`
+        static let poolStrength = 0.1
+        /// `$wash-pool-width`, in points.
+        static let poolWidth = 5.0
+        /// `$accent-highlight-text`
+        static let ink = Color(hex: 0xFFFFFF)
+    }
+
     /// Helpy's pills: a `$pill-variants` tier (`settings/_colors-palette.scss`), painted as `pill-look`
     /// paints it (`tools/_mixins.scss`): the light stop moved `soften` toward the deep one, the
     /// gradient at `angle` degrees ending at `endAt`, in white ink.

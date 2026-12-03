@@ -307,6 +307,13 @@ const PALETTE_SOURCES = {
   "Palette.onDone": ["tokens-figma.generated", "$neutrals-light-100"],
   ...Object.fromEntries(["overdue", "fresh", "cool", "frost"].map((tier) =>
     [`Palette.Pill.${tier}`, ["colors-palette", `map.get($pill-variants, ${tier}, from) map.get($pill-variants, ${tier}, to)`]])),
+  "Palette.AddButton.paint": ["colors-lavis", "$nav-add-paint"],
+  "Palette.AddButton.paintDeep": ["colors-lavis", "$nav-add-paint-deep"],
+  "Palette.AddButton.angle": ["colors-lavis", "$nav-add-angle"],
+  "Palette.AddButton.pool": ["colors-lavis", "$nav-add-pool"],
+  "Palette.AddButton.poolStrength": ["colors-lavis", "$wash-pool"],
+  "Palette.AddButton.poolWidth": ["colors-lavis", "math.div($wash-pool-width, 1px)"],
+  "Palette.AddButton.ink": ["colors-semantic", "$accent-highlight-text"],
   "Palette.Pill.soften": ["colors-palette", "$pill-tone-soften"],
   "Palette.Pill.angle": ["colors-palette", "$tone-angle"],
   "Palette.Pill.endAt": ["colors-palette", "$tone-end-at"],
@@ -364,6 +371,7 @@ function helpyPalette() {
   const modules = [...new Set(entries.map(([, [module]]) => module))];
   const sheet = [
     `@use "sass:map";`,
+    `@use "sass:math";`,
     ...modules.map((module, i) => `@use "settings/${module}" as m${i};`),
     ":root {",
     ...entries.map(([, [module, expression]], i) => `--mirror-${i}: #{${expression.replace(/\$/g, () => `m${modules.indexOf(module)}.$`)}};`),

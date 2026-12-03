@@ -52,6 +52,15 @@ struct Sidecar {
         let schema: Int
     }
 
+    /// `SidecarIndex.WRITER_VERSION` of the refresh that wrote the index, absent before Helpy wrote it.
+    struct Writer: Decodable {
+        let writerVersion: Int?
+    }
+
+    /// The oldest Helpy whose `day` carries every field the tiles read: version 5 added
+    /// « Continuer »'s `duringLabel` and `duringTier`.
+    static let dayWriterVersion = 5
+
     struct HabitSection: Decodable {
         struct Habits: Decodable {
             let definitions: [HabitDefinition]
@@ -81,5 +90,15 @@ struct Sidecar {
 
     func decode<Section: Decodable>(_ section: Section.Type) throws -> Section {
         try JSONDecoder().decode(section, from: Data(text.utf8))
+    }
+
+    /// Her day, once the index is known to come from a Helpy that publishes all of it: an older
+    /// one lacks fields, and its decoding error would not say why.
+    func decodeDay() throws -> DayPayload {
+        let written = try decode(Writer.self).writerVersion
+        guard let written, written >= Self.dayWriterVersion else {
+            throw HelpyError.dayWrittenByOlderHelpy(written: written, needed: Self.dayWriterVersion)
+        }
+        return try decode(DayPayload.self)
     }
 }

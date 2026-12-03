@@ -151,6 +151,7 @@ private struct ChronoClock: View {
                 Text("—")
             }
         }
+        .invalidatableContent()
         .font(HelpyFont.bold.size(36)).monospacedDigit().foregroundStyle(TintInk.title)
         .multilineTextAlignment(.center).lineLimit(1).minimumScaleFactor(0.6)
     }
@@ -162,15 +163,17 @@ private struct ChronoAction: View {
     let chrono: EnCoursChrono
 
     var body: some View {
-        if case .open = chrono {
-            RoundAction(intent: StopTaskIntent(path: task.path, taskName: task.name), label: "Arrêter le chrono") {
-                RoundedRectangle(cornerRadius: 1.5).frame(width: 7, height: 7)
-            }
-        } else {
-            RoundAction(intent: StartTaskIntent(path: task.path, taskName: task.name), label: "Démarrer le chrono") {
-                Image(systemName: "play.fill").font(.system(size: 10))
-            }
+        ChronoToggle(task: task, isRunning: isOpen) { isRunning in
+            ChronoGlyph(isRunning: isRunning, size: 10)
+                .foregroundStyle(TintInk.title)
+                .frame(width: 34, height: 34)
+                .background(TintInk.soft, in: Circle())
         }
+    }
+
+    private var isOpen: Bool {
+        if case .open = chrono { return true }
+        return false
     }
 }
 
@@ -208,16 +211,15 @@ private struct SuggestedTile: View {
                 when.padding(.top, 7)
                 Spacer(minLength: 4)
             }
-            Button(intent: StartTaskIntent(path: task.path, taskName: task.name)) {
+            ChronoToggle(task: task, isRunning: false) { isRunning in
                 HStack(spacing: 6) {
-                    Image(systemName: "play.fill").font(.system(size: 9))
-                    Text("Démarrer").font(HelpyFont.bold.size(14))
+                    ChronoGlyph(isRunning: isRunning, size: 9)
+                    Text(isRunning ? "En cours" : "Démarrer").font(HelpyFont.bold.size(14))
                 }
                 .foregroundStyle(TintInk.onButton)
                 .frame(maxWidth: .infinity).frame(height: 36)
                 .background(TintInk.title, in: Capsule())
             }
-            .buttonStyle(.plain)
             ChooseButton()
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -356,24 +358,6 @@ struct TonePill<Content: View>: View {
         let light = Color(uiColor: UIColor(tone.from).mixed(with: UIColor(tone.to), by: Palette.Pill.soften))
         return LinearGradient(stops: [.init(color: light, location: 0), .init(color: tone.to, location: Palette.Pill.endAt)],
                               startPoint: UnitPoint(x: 0.5 - dx, y: 0.5 - dy), endPoint: UnitPoint(x: 0.5 + dx, y: 0.5 + dy))
-    }
-}
-
-/// A 34 pt soft round button: ■ or ▶.
-private struct RoundAction<Intent: AppIntent, Icon: View>: View {
-    let intent: Intent
-    let label: String
-    @ViewBuilder let icon: () -> Icon
-
-    var body: some View {
-        Button(intent: intent) {
-            icon()
-                .foregroundStyle(TintInk.title)
-                .frame(width: 34, height: 34)
-                .background(TintInk.soft, in: Circle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(label)
     }
 }
 

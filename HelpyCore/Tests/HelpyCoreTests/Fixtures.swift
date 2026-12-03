@@ -80,10 +80,11 @@ enum Fixtures {
     }
 
     /// `_app/tasks-index.json` in schema 2. `day: nil` leaves the section out, as before Helpy published it.
-    static func index(today: String = "2026-12-03", tasks: [[String: Any]] = Fixtures.dayTasks, day: [String: Any]? = Fixtures.day) -> String {
+    static func index(today: String = "2026-12-03", tasks: [[String: Any]] = Fixtures.dayTasks, day: [String: Any]? = Fixtures.day,
+                      writerVersion: Int = 5) -> String {
         let definitions = try! JSONSerialization.jsonObject(with: Data(definitionsJSON.utf8))
         var index: [String: Any] = [
-            "schema": 2, "generatedAt": "2026-12-03T09:33:06.478Z", "refreshedAt": "2026-12-03T09:33:06.478Z", "today": today,
+            "schema": 2, "writerVersion": writerVersion, "generatedAt": "2026-12-03T09:33:06.478Z", "refreshedAt": "2026-12-03T09:33:06.478Z", "today": today,
             "tasks": tasks, "children": [String: Any](), "events": dayEvents,
             "habits": ["definitions": definitions, "progress": [String: Any]()] as [String: Any],
         ]

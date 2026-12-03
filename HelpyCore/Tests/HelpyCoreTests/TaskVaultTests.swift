@@ -94,6 +94,14 @@ final class TaskVaultTests: XCTestCase {
         }
     }
 
+    /// 2026-12-03 on her iPhone: an index Helpy 4 wrote has no `duringLabel`, and the tile said only
+    /// « keyNotFound ».
+    func testADayFromAnOlderHelpyNamesTheVersionBeforeItsFields() {
+        XCTAssertThrowsError(try readDay(Fixtures.index(writerVersion: 4))) {
+            XCTAssertEqual($0 as? HelpyError, .dayWrittenByOlderHelpy(written: 4, needed: 5))
+        }
+    }
+
     func testUnknownSchemaFailsLoudBeforeTheShapeIsRead() {
         XCTAssertThrowsError(try readDay(#"{"schema": 3}"#)) { XCTAssertEqual($0 as? HelpyError, .unsupportedSidecarSchema(3)) }
     }

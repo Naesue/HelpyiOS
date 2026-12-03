@@ -15,7 +15,7 @@ public struct TaskVault {
     }
 
     public func day() throws -> HelpyDay {
-        try HelpyDay(Sidecar.read(from: files).decode(Sidecar.DayPayload.self))
+        try HelpyDay(Sidecar.read(from: files).decodeDay())
     }
 
     /// Her day on the device's date at `now`. A day Helpy built for another date, as at every

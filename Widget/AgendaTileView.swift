@@ -48,14 +48,9 @@ private struct AgendaHeader: View {
             Text(Self.date.string(from: now)).font(HelpyFont.bold.size(15)).foregroundStyle(PaperInk.title).lineLimit(1)
             Spacer(minLength: 4)
             Text("à jour \(HourText.of(refreshedAt))").font(HelpyFont.text.size(12)).foregroundStyle(PaperInk.muted).fixedSize()
-            ObsidianButton(url: ObsidianLink.newTask.url) {
-                Image(systemName: "plus").font(.system(size: 11, weight: .bold)).foregroundStyle(PaperInk.title)
-                    .frame(width: 26, height: 26)
-                    .overlay(Circle().strokeBorder(PaperInk.title, lineWidth: 1.5))
-            }
-            .accessibilityLabel("Nouvelle tâche")
+            AddTaskButton(size: 30)
         }
-        .frame(height: 26)
+        .frame(height: 30)
     }
 
     static let date: DateFormatter = {
@@ -470,17 +465,15 @@ struct Ring: View {
     }
 }
 
-/// The triangle: the task's chrono starts.
+/// The triangle: the task's chrono starts, ■ showing at once.
 private struct StartButton: View {
     let task: TileTask
 
     var body: some View {
-        Button(intent: StartTaskIntent(path: task.path, taskName: task.name)) {
-            Image(systemName: "play.fill").font(.system(size: 7)).foregroundStyle(PaperInk.muted)
+        ChronoToggle(task: task, isRunning: false) { isRunning in
+            ChronoGlyph(isRunning: isRunning, size: 7).foregroundStyle(isRunning ? PaperInk.title : PaperInk.muted)
                 .frame(width: 22, height: 22)
         }
-        .buttonStyle(.plain)
-        .accessibilityLabel("Démarrer : \(task.name)")
     }
 }
 
