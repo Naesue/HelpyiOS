@@ -4,9 +4,9 @@ import os
 import SwiftUI
 import WidgetKit
 
-/// A task's title, or the « + »: a widget `Link`, which the system opens itself. On her iPhone
-/// (iOS 27, 2026-12-03) a `Button(intent: OpenURLIntent(url))` here received the tap and opened
-/// nothing.
+/// A task's title: a widget `Link`. The system opens the Helpy app with it, whatever its scheme,
+/// and the app hands it to Obsidian at once (`TileLinkForwarding`). On her iPhone (iOS 27,
+/// 2026-12-03) a `Button(intent: OpenURLIntent(url))` here received the tap and ran nothing.
 struct ObsidianButton<Label: View>: View {
     let url: URL
     @ViewBuilder let label: () -> Label
@@ -17,21 +17,35 @@ struct ObsidianButton<Label: View>: View {
 }
 
 /// The task tiles' taps. Each runs inside the widget: Helpy's own action over the vault, then
-/// Helpy's refresh (`TaskVault`), and the tiles redraw from what Helpy published. A failure is
-/// kept for the tile's red banner, since an intent's own error never reaches the home screen, and
-/// logged (`HelpyLog.taps`) for `scripts/phone-log.sh`.
+/// Helpy's refresh (`TaskVault`). Once it returns, WidgetKit reloads every tile of the tapped
+/// kind (`TaskWidget`), so both task tiles redraw from what Helpy published. A failure is kept for
+/// the tile's red banner, since an intent's own error never reaches the home screen, and logged
+/// (`HelpyLog.taps`) for `scripts/phone-log.sh`.
 enum TaskTap {
-    static let kinds = [SmallTaskWidget.kind, AgendaWidget.kind]
-
     static func run(_ action: String, _ name: String, _ work: (TaskVault) throws -> Void) throws {
         HelpyLog.taps.log("\(action, privacy: .public) « \(name, privacy: .public) »")
         let container = try SharedContainer.current()
         try container.recordTaskTap(of: name) { try container.withTaskVault(work) }
-        reloadTiles()
+    }
+}
+
+/// The « + »'s trial of the system opening Obsidian with no Helpy app in between: an intent that
+/// returns `OpenURLIntent` for the system to run next. Kept only if her iPhone opens Obsidian.
+struct OpenInObsidianIntent: AppIntent {
+    static let title: LocalizedStringResource = "Ouvrir dans Obsidian"
+    static let isDiscoverable = false
+
+    @Parameter(title: "Lien") var url: URL
+
+    init() {}
+
+    init(url: URL) {
+        self.url = url
     }
 
-    static func reloadTiles() {
-        for kind in kinds { WidgetCenter.shared.reloadTimelines(ofKind: kind) }
+    func perform() async throws -> some IntentResult & OpensIntent {
+        HelpyLog.taps.log("open \(url.absoluteString, privacy: .public)")
+        return .result(opensIntent: OpenURLIntent(url))
     }
 }
 
@@ -106,7 +120,6 @@ enum TaskPicking {
     static func change(_ action: String, _ edit: (TaskPick, HelpyDay) -> TaskPick) throws {
         HelpyLog.taps.log("\(action, privacy: .public)")
         let container = try SharedContainer.current()
-        defer { WidgetCenter.shared.reloadTimelines(ofKind: SmallTaskWidget.kind) }
         try container.withTaskVault { vault in
             let day = try vault.day(on: Date())
             try container.changeTaskPick(for: day) { edit($0, day) }

@@ -54,13 +54,14 @@ struct AddTaskButton: View {
     let size: CGFloat
 
     var body: some View {
-        ObsidianButton(url: ObsidianLink.newTask.url) {
+        Button(intent: OpenInObsidianIntent(url: ObsidianLink.newTask.url)) {
             Text("+")
                 .font(HelpyFont.text.size(size * 0.46)).foregroundStyle(Palette.AddButton.ink)
                 .frame(width: size, height: size)
                 .background(Circle().fill(paint.shadow(.inner(color: Palette.AddButton.pool.opacity(Palette.AddButton.poolStrength),
                                                                radius: Palette.AddButton.poolWidth / 2))))
         }
+        .buttonStyle(.plain)
         .accessibilityLabel("Nouvelle tâche")
     }
 

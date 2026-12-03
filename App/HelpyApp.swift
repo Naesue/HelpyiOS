@@ -2,6 +2,7 @@ import HelpyCore
 import Observation
 import os
 import SwiftUI
+import UIKit
 import UniformTypeIdentifiers
 import WidgetKit
 
@@ -39,6 +40,7 @@ struct VaultScreen: View {
             .navigationTitle("Helpy")
             .fileImporter(isPresented: $isPicking, allowedContentTypes: [.folder]) { model.choose($0) }
             .onChange(of: scenePhase, initial: true) { if scenePhase == .active { model.reload() } }
+            .onOpenURL { model.openFromTile($0) }
         }
     }
 }
@@ -98,6 +100,16 @@ final class VaultScreenModel {
         try SharedContainer.current().withVault { try $0.progress() }
     }
 
+    /// A tile's link. A widget `Link` or `widgetURL` opens this app whatever its scheme, so an
+    /// `obsidian://` one goes straight on to Obsidian; a link Obsidian does not open shows here.
+    func openFromTile(_ url: URL) {
+        HelpyLog.app.log("tile link \(url.absoluteString, privacy: .public)")
+        guard url.scheme == "obsidian" else { return show("Lien de widget inconnu : \(url.absoluteString)") }
+        UIApplication.shared.open(url) { [weak self] isOpened in
+            if !isOpened { self?.show("Obsidian n’a pas ouvert \(url.absoluteString)") }
+        }
+    }
+
     /// Shows the habits `load` returns and redraws the widget; any failure is shown as is.
     private func refresh(_ load: () throws -> [HabitProgress]) {
         do {
@@ -105,9 +117,12 @@ final class VaultScreenModel {
             failure = nil
             WidgetCenter.shared.reloadAllTimelines()
         } catch {
-            let message = HelpyError.describe(error)
-            HelpyLog.app.error("\(message, privacy: .public)")
-            failure = message
+            show(HelpyError.describe(error))
         }
+    }
+
+    private func show(_ message: String) {
+        HelpyLog.app.error("\(message, privacy: .public)")
+        failure = message
     }
 }

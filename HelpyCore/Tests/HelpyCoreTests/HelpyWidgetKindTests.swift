@@ -6,6 +6,6 @@ final class HelpyWidgetKindTests: XCTestCase {
     func testRefreshingReloadsEveryHelpyWidget() {
         var reloaded: [String] = []
         HelpyWidgetKind.reloadEvery { reloaded.append($0) }
-        XCTAssertEqual(reloaded, ["HabitWidget", "SmallTaskWidget", "AgendaWidget"])
+        XCTAssertEqual(reloaded, ["HabitWidget", "SmallTaskWidget"])
     }
 }

@@ -2,43 +2,6 @@ import HelpyCore
 import SwiftUI
 import WidgetKit
 
-struct AgendaWidget: Widget {
-    static let kind = HelpyWidgetKind.agenda.rawValue
-
-    var body: some WidgetConfiguration {
-        StaticConfiguration(kind: Self.kind, provider: AgendaTileProvider()) { entry in
-            AgendaTileView(entry: entry)
-                .containerBackground(Palette.paper, for: .widget)
-                .widgetURL(ObsidianLink.today.url)
-        }
-        .configurationDisplayName("Agenda du jour")
-        .description("Ta journée, tes tâches en retard, celles de la journée et celles à continuer.")
-        .supportedFamilies([.systemLarge])
-        .contentMarginsDisabled()
-    }
-}
-
-/// Her day as Helpy last published it, redrawn each minute for an hour: the now line moves and a
-/// task turns missed at its minute without a reload. It loads again after the hour, for what
-/// Obsidian published since, or at midnight when that comes first; a tap reloads at once.
-struct AgendaTileProvider: TimelineProvider {
-    func placeholder(in context: Context) -> AgendaEntry {
-        AgendaEntry(date: Date(), state: .loaded(AgendaTile(refreshedAt: Date(), blocks: [], sections: [], running: [])), notices: [])
-    }
-
-    func getSnapshot(in context: Context, completion: @escaping (AgendaEntry) -> Void) {
-        completion(Self.load(at: Date()))
-    }
-
-    func getTimeline(in context: Context, completion: @escaping (Timeline<AgendaEntry>) -> Void) {
-        completion(Self.load(at: Date()).timeline(redrawnEvery: 60, count: 60, reloadAfter: 60 * 60))
-    }
-
-    static func load(at now: Date) -> AgendaEntry {
-        AgendaEntry.load(at: now) { vault, _ in try AgendaTile(day: vault.day(on: now)) }
-    }
-}
-
 typealias AgendaEntry = DayEntry<AgendaTile>
 
 /// Her day as the large tile draws it, every list in Helpy's order.

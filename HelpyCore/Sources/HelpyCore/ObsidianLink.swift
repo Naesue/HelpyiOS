@@ -1,7 +1,7 @@
 import Foundation
 
-/// A link from a tile to Obsidian. The tile hands it to the system as a widget `Link` or
-/// `widgetURL`, which opens Obsidian with no Helpy app in between.
+/// A link from a tile to Obsidian. A widget `Link` or `widgetURL` opens the Helpy app with it,
+/// whatever its scheme, and the app hands it to Obsidian at once.
 public struct ObsidianLink: Equatable {
     public let url: URL
 

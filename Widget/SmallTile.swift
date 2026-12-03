@@ -3,42 +3,6 @@ import os
 import SwiftUI
 import WidgetKit
 
-struct SmallTaskWidget: Widget {
-    static let kind = HelpyWidgetKind.smallTask.rawValue
-
-    var body: some WidgetConfiguration {
-        StaticConfiguration(kind: Self.kind, provider: TaskTileProvider()) { entry in
-            SmallTaskTileView(entry: entry)
-                .containerBackground(for: .widget) { SmallTaskTileView.Background(entry: entry) }
-        }
-        .configurationDisplayName("Tâche en cours")
-        .description("Ta tâche en cours, ou celle que tu choisis dans la liste de Helpy.")
-        .supportedFamilies([.systemSmall])
-        .contentMarginsDisabled()
-    }
-}
-
-/// Her day as Helpy last published it, redrawn each minute for an hour: the running total and the
-/// countdown move without a reload. It loads again after the hour, or at midnight when that comes
-/// first; a tap reloads at once.
-struct TaskTileProvider: TimelineProvider {
-    func placeholder(in context: Context) -> TaskTileEntry {
-        TaskTileEntry(date: Date(), state: .loaded(.nothingToSuggest), notices: [])
-    }
-
-    func getSnapshot(in context: Context, completion: @escaping (TaskTileEntry) -> Void) {
-        completion(Self.load(at: Date()))
-    }
-
-    func getTimeline(in context: Context, completion: @escaping (Timeline<TaskTileEntry>) -> Void) {
-        completion(Self.load(at: Date()).timeline(redrawnEvery: 60, count: 60, reloadAfter: 60 * 60))
-    }
-
-    static func load(at now: Date) -> TaskTileEntry {
-        TaskTileEntry.load(at: now) { try SmallTile.pick(from: $0, in: $1, at: now) }
-    }
-}
-
 typealias TaskTileEntry = DayEntry<SmallTile>
 
 /// What a task tile draws from her day, or the red banner.

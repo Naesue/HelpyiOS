@@ -7,7 +7,6 @@ import WidgetKit
 struct HabitWidgetBundle: WidgetBundle {
     var body: some Widget {
         HabitWidget()
-        SmallTaskWidget()
-        AgendaWidget()
+        TaskWidget()
     }
 }
