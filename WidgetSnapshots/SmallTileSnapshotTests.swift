@@ -21,7 +21,7 @@ final class SmallTileSnapshotTests: XCTestCase {
     }
 
     /// A running tile is drawn at the real clock, the others at `now`.
-    func render(_ name: String, _ state: TaskTileEntry.State, notices: [String] = []) throws {
+    func render(_ name: String, _ state: TileState<SmallTile>, notices: [String] = []) throws {
         let entry = TaskTileEntry(date: state.isRunning ? Date() : now, state: state, notices: notices)
         try SnapshotRenderer.render(name, size: SnapshotRenderer.small) {
             SmallTaskTileView(entry: entry).background(SmallTaskTileView.Background(entry: entry))
@@ -70,7 +70,7 @@ final class SmallTileSnapshotTests: XCTestCase {
     }
 }
 
-private extension TaskTileEntry.State {
+private extension TileState where Content == SmallTile {
     var isRunning: Bool {
         guard case .loaded(let tile) = self, case .running = tile else { return false }
         return true

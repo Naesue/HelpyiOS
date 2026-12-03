@@ -6,7 +6,7 @@ import WidgetKit
 /// Helpy's refresh (`TaskVault`), and the tiles redraw from what Helpy published. A failure is
 /// kept for the tile's red banner, since an intent's own error never reaches the home screen.
 enum TaskTap {
-    static let kinds = [SmallTaskWidget.kind]
+    static let kinds = [SmallTaskWidget.kind, AgendaWidget.kind]
 
     static func run(_ name: String, _ work: (SharedContainer, TaskVault) throws -> Void) throws {
         let container = try SharedContainer.current()

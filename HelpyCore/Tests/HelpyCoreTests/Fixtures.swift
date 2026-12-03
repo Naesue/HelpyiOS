@@ -33,7 +33,7 @@ enum Fixtures {
     ]
 
     static let dayEvents: [[String: Any]] = [
-        ["path": "Calendrier/dentiste.md", "basename": "dentiste", "name": "Dentiste", "start": "2026-12-03"],
+        ["path": "Calendrier/dentiste.md", "basename": "dentiste", "name": "Dentiste", "start": "2026-12-03", "_calendarColor": "#039be5"],
     ]
 
     /// Lists in an order no Swift sort would give, so a test can tell Helpy's order is kept.

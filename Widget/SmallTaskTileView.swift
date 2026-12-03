@@ -198,7 +198,7 @@ private struct When: View {
                 Text(DurationText.of(minutes: abs(minutes))).font(HelpyFont.bold.size(20)).foregroundStyle(TintInk.title)
                     .lineLimit(1).minimumScaleFactor(0.7)
                 Spacer(minLength: 2)
-                Text(Self.hour.string(from: start)).font(HelpyFont.text.size(12)).foregroundStyle(TintInk.muted)
+                Text(HourText.of(start)).font(HelpyFont.text.size(12)).foregroundStyle(TintInk.muted)
                     .fixedSize()
             }
             .monospacedDigit()
@@ -206,13 +206,6 @@ private struct When: View {
             Text("sans heure").font(HelpyFont.text.size(12)).foregroundStyle(TintInk.muted)
         }
     }
-
-    static let hour: DateFormatter = {
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "fr_FR")
-        formatter.dateFormat = "HH:mm"
-        return formatter
-    }()
 }
 
 /// Helpy's `Pill size="sm" temperature="overdue"`, painted as its `pill-look` mixin paints it.
@@ -283,6 +276,20 @@ enum DurationText {
         let (hours, rest) = minutes.quotientAndRemainder(dividingBy: 60)
         if hours == 0 { return "\(rest) min" }
         return rest == 0 ? "\(hours) h" : "\(hours) h \(String(format: "%02d", rest))"
+    }
+}
+
+/// « 16:30 ».
+enum HourText {
+    private static let formatter: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "fr_FR")
+        formatter.dateFormat = "HH:mm"
+        return formatter
+    }()
+
+    static func of(_ date: Date) -> String {
+        formatter.string(from: date)
     }
 }
 

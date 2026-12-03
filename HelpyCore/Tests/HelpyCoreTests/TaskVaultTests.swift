@@ -8,7 +8,7 @@ final class TaskVaultTests: XCTestCase {
     let call = DayTask(path: "Tâches/call.md", name: "Appeler", importance: 2, status: "todo")
     let file = DayTask(path: "Tâches/file.md", name: "Classer", importance: nil, status: "todo")
     let late = DayTask(path: "Tâches/late.md", name: "Rendre", importance: 4, status: "todo")
-    let dentist = DayEvent(path: "Calendrier/dentiste.md", name: "Dentiste")
+    let dentist = DayEvent(path: "Calendrier/dentiste.md", name: "Dentiste", calendarColor: "#039be5")
 
     func readDay(_ index: String = Fixtures.index()) throws -> HelpyDay {
         try Fixtures.taskVault(index).day()

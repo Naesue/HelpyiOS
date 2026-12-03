@@ -13,6 +13,9 @@ public struct ObsidianLink: Equatable {
         return ObsidianLink(url: components.url!)
     }
 
+    /// helpy-links' `obsidian://helpy-add-task`: Helpy's « new task for today ».
+    public static let newTask = ObsidianLink(url: URL(string: "obsidian://helpy-add-task")!)
+
     /// The `obsidian://` URL a widget link carries; anything else is refused.
     public init(forwardedBy link: URL) throws {
         let components = URLComponents(url: link, resolvingAgainstBaseURL: false)

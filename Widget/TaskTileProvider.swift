@@ -25,46 +25,60 @@ struct TaskTileProvider: TimelineProvider {
     }
 
     func getSnapshot(in context: Context, completion: @escaping (TaskTileEntry) -> Void) {
-        completion(TaskTileEntry.load(at: Date()))
+        completion(Self.load(at: Date()))
     }
 
     func getTimeline(in context: Context, completion: @escaping (Timeline<TaskTileEntry>) -> Void) {
-        let first = TaskTileEntry.load(at: Date())
-        let entries = Self.minutes(from: first.date).map { first.redrawn(at: $0) }
-        completion(Timeline(entries: entries, policy: .atEnd))
-    }
-
-    /// Each minute of the next hour, none past midnight: the next day needs Helpy's new day.
-    static func minutes(from now: Date) -> [Date] {
-        let midnight = Calendar.current.date(byAdding: .day, value: 1, to: Calendar.current.startOfDay(for: now))!
-        return (0..<60).map { now.addingTimeInterval(Double($0) * 60) }.filter { $0 < midnight }
-    }
-}
-
-struct TaskTileEntry: TimelineEntry {
-    enum State {
-        case loaded(SmallTile)
-        case failed(String)
-    }
-
-    let date: Date
-    let state: State
-    /// The last task tap's failure and the signature's expiry warning.
-    let notices: [String]
-
-    func redrawn(at date: Date) -> TaskTileEntry {
-        TaskTileEntry(date: date, state: state, notices: notices)
+        completion(Timeline(entries: Self.load(at: Date()).redrawn(every: 60, count: 60), policy: .atEnd))
     }
 
     static func load(at now: Date) -> TaskTileEntry {
+        TaskTileEntry.load(at: now) { try SmallTile.pick(from: $0, in: $1, at: now) }
+    }
+}
+
+typealias TaskTileEntry = DayEntry<SmallTile>
+
+/// What a task tile draws from her day, or the red banner.
+enum TileState<Content> {
+    case loaded(Content)
+    case failed(String)
+}
+
+/// A task tile's entry. Any failure, a day Helpy built for another date included, is the banner.
+struct DayEntry<Content>: TimelineEntry {
+    let date: Date
+    let state: TileState<Content>
+    /// The last task tap's failure and the signature's expiry warning.
+    let notices: [String]
+
+    static func load(at now: Date, _ draw: (TaskVault, SharedContainer) throws -> Content) -> DayEntry {
         do {
             let container = try SharedContainer.current()
-            let tile = try container.withTaskVault { try SmallTile.pick(from: $0, in: container, at: now) }
+            let content = try container.withTaskVault { try draw($0, container) }
             let notices = [try container.lastTaskTapFailure(), SigningNotice.warning(at: now)].compactMap { $0 }
-            return TaskTileEntry(date: now, state: .loaded(tile), notices: notices)
+            return DayEntry(date: now, state: .loaded(content), notices: notices)
         } catch {
-            return TaskTileEntry(date: now, state: .failed(HelpyError.describe(error)), notices: [])
+            return DayEntry(date: now, state: .failed(HelpyError.describe(error)), notices: [])
         }
+    }
+
+    /// This entry again every `step` seconds, `count` times, none past midnight: the next day
+    /// needs Helpy's new day.
+    func redrawn(every step: TimeInterval, count: Int) -> [DayEntry] {
+        let midnight = Calendar.current.date(byAdding: .day, value: 1, to: Calendar.current.startOfDay(for: date))!
+        return (0..<count).map { date.addingTimeInterval(Double($0) * step) }
+            .filter { $0 < midnight }
+            .map { DayEntry(date: $0, state: state, notices: notices) }
+    }
+}
+
+extension TaskVault {
+    /// Her day, refused when Helpy built it for another date than the device's.
+    func day(on now: Date) throws -> HelpyDay {
+        let day = try self.day()
+        guard day.today == DayKey.of(now) else { throw HelpyError.dayNotToday }
+        return day
     }
 }
 
@@ -87,8 +101,7 @@ enum SmallTile {
     case nothingToSuggest
 
     static func pick(from vault: TaskVault, in container: SharedContainer, at now: Date) throws -> SmallTile {
-        let day = try vault.day()
-        guard day.today == DayKey.of(now) else { throw HelpyError.dayNotToday }
+        let day = try vault.day(on: now)
         let fields = try vault.fields()
         if let running = day.running.first {
             let task = try TileTask(running.task, fields)

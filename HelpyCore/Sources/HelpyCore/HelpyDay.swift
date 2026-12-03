@@ -30,6 +30,8 @@ public struct DayTask: Equatable, Sendable {
 public struct DayEvent: Equatable, Sendable {
     public let path: String
     public let name: String
+    /// The note's `_calendarColor` as Helpy synced it (`#rrggbb`), nil when it has none.
+    public let calendarColor: String?
 }
 
 public enum DayItem: Equatable, Sendable {
@@ -94,7 +96,7 @@ struct DayRows {
         switch kind {
         case .task: return .task(try task(path))
         case .due: return .due(try task(path))
-        case .event: return .event(DayEvent(path: path, name: try indexRow(path, in: events).name))
+        case .event: return .event(DayEvent(try indexRow(path, in: events)))
         }
     }
 
@@ -141,9 +143,21 @@ struct TaskRow: Decodable, IndexRow {
     }
 }
 
+extension DayEvent {
+    init(_ row: EventRow) {
+        self.init(path: row.path, name: row.name, calendarColor: row.calendarColor)
+    }
+}
+
 struct EventRow: Decodable, IndexRow {
     let path: String
     let name: String
+    let calendarColor: String?
+
+    enum CodingKeys: String, CodingKey {
+        case path, name
+        case calendarColor = "_calendarColor"
+    }
 }
 
 /// The index's `day` section, as `DaySidecarCollector` writes it.
