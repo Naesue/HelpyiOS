@@ -20,7 +20,7 @@ struct BumpHabitIntent: AppIntent {
     func perform() async throws -> some IntentResult {
         let container = try SharedContainer.current()
         try container.recordTap(of: habitName) {
-            _ = try container.withVault { try $0.bump(habitName, at: Date()) }
+            try container.withVault { try $0.bump(habitName) }
         }
         return .result()
     }

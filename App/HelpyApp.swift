@@ -83,7 +83,7 @@ final class VaultScreenModel {
     }
 
     func bump(_ habit: HabitProgress) {
-        refresh { _ = try SharedContainer.current().withVault { try $0.bump(habit.id, at: Date()) } }
+        refresh { try SharedContainer.current().withVault { try $0.bump(habit.id) } }
     }
 
     func reload() {
@@ -94,7 +94,7 @@ final class VaultScreenModel {
     private func refresh(after action: () throws -> Void) {
         do {
             try action()
-            habits = try SharedContainer.current().withVault { try $0.progress(at: Date()) }
+            habits = try SharedContainer.current().withVault { try $0.progress() }
             failure = nil
             WidgetCenter.shared.reloadAllTimelines()
         } catch {

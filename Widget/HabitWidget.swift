@@ -58,7 +58,7 @@ struct HabitEntry: TimelineEntry {
     static func load(at now: Date) -> HabitEntry {
         do {
             let container = try SharedContainer.current()
-            let progress = try container.withVault { try $0.progress(at: now) }
+            let progress = try container.withVault { try $0.progress() }
             let notices = [try container.lastTapFailure(), signingWarning(at: now)].compactMap { $0 }
             return HabitEntry(date: now, state: .loaded(HabitTile.ordered(progress)), notices: notices)
         } catch {

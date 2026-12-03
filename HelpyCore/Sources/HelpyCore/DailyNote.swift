@@ -14,21 +14,13 @@ public struct DailyNote: Equatable {
         self.path = path
     }
 
-    /// Mirrors Helpy's progress read: a numeric count, 0 when absent or not a number (Anki's object).
-    public func count(of name: String) throws -> Int {
-        guard case .number(let value)? = try habitsBlock().entries[name]?.value else { return 0 }
-        return value
+    /// The `habits:` map for Helpy's adapter port: numbers as numbers, anything else (Anki's
+    /// nested map) as its raw text. Helpy decides what a non-number counts as.
+    public func habitValues() throws -> [String: Any] {
+        try habitsBlock().entries.mapValues(\.value.portValue)
     }
 
-    /// The count a +1 starts from. Refuses a non-numeric entry rather than overwrite it.
-    public func countBeforeBump(of name: String) throws -> Int {
-        switch try habitsBlock().entries[name]?.value {
-        case nil: return 0
-        case .number(let value)?: return value
-        case .other?: throw HelpyError.nonNumericHabit(name)
-        }
-    }
-
+    /// Refuses to replace a non-numeric entry rather than overwrite it.
     public mutating func setCount(_ value: Int, of name: String) throws {
         var lines = text.components(separatedBy: "\n")
         try habitsBlock().write("\(name): \(value)", for: name, into: &lines)
@@ -48,7 +40,14 @@ public struct DailyNote: Equatable {
 struct HabitsBlock {
     enum Value: Equatable {
         case number(Int)
-        case other
+        case other(String)
+
+        var portValue: Any {
+            switch self {
+            case .number(let value): return value
+            case .other(let raw): return raw
+            }
+        }
     }
 
     struct Entry {
@@ -111,6 +110,6 @@ struct HabitsBlock {
             throw HelpyError.unsupportedHabitsBlock(String(line))
         }
         let raw = line[line.index(after: colon)...].trimmingCharacters(in: .whitespaces)
-        return (key, Int(raw).map(Value.number) ?? .other)
+        return (key, Int(raw).map(Value.number) ?? .other(raw))
     }
 }

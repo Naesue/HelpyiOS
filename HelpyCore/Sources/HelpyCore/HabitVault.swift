@@ -1,83 +1,57 @@
 import Foundation
 
-/// The habit side of a Helpy vault: today's progress, and the +1 a tap makes.
-/// Ports `HabitIncrementAction.getProgress` and `increment` onto the vault's files.
+/// The habit side of a Helpy vault: today's progress, and the +1 a tap makes. Helpy's own
+/// `HabitIncrementAction` does both (`HelpyRuntime`); this side lists the habits to show.
 public struct HabitVault {
     public static let sidecarPath = "_app/tasks-index.json"
 
     let files: VaultFiles
-    let calendar: Calendar
 
-    public init(root: URL, calendar: Calendar = .current) {
+    public init(root: URL) {
         files = VaultFiles(root: root)
-        self.calendar = calendar
     }
 
     public var isHelpyVault: Bool { files.exists(Self.sidecarPath) }
 
-    public func definitions() throws -> [HabitDefinition] {
-        try Sidecar.decode(files.read(Self.sidecarPath)).habits.definitions
-    }
-
-    /// Daily habits count today's note (shifted by `day_start_hour`); weekly ones sum Monday to Sunday.
-    public func progress(at now: Date) throws -> [HabitProgress] {
-        let layout = try journalLayout()
-        return try definitions().map { HabitProgress(definition: $0, done: try done($0, at: now, layout: layout)) }
-    }
-
-    /// Writes the habit's next value into today's note and returns it, as Helpy's `increment` does.
-    @discardableResult
-    public func bump(_ name: String, at now: Date) throws -> Int {
-        let habit = try bumpableHabit(named: name)
-        let path = try journalLayout().dailyNotePath(for: now, calendar: calendar)
-        guard files.exists(path) else { throw HelpyError.dailyNoteMissing(path) }
-        var next = 0
-        try files.update(path) { text in
-            var note = DailyNote(text: text, path: path)
-            next = try HabitRules.nextDailyValue(for: habit, current: note.countBeforeBump(of: name))
-            try note.setCount(next, of: name)
-            return note.text
+    /// Each habit with Helpy's count of it: today for daily habits, this week for weekly ones.
+    public func progress() throws -> [HabitProgress] {
+        let sidecar = try Sidecar.read(from: files)
+        let counts = try runtime(sidecar).progress()
+        return try sidecar.definitions.map { definition -> HabitProgress in
+            guard let done = counts[definition.name] else { throw HelpyError.missingProgress(definition.name) }
+            return HabitProgress(definition: definition, done: done)
         }
-        return next
     }
 
-    func journalLayout() throws -> JournalLayout {
-        try JournalLayout.parse(configSource: files.read(JournalLayout.configPath))
+    /// Helpy writes the habit's next value into today's note.
+    public func bump(_ name: String) throws {
+        try runtime(Sidecar.read(from: files)).increment(name)
     }
 
-    func bumpableHabit(named name: String) throws -> HabitDefinition {
-        guard let habit = try definitions().first(where: { $0.name == name }) else { throw HelpyError.unknownHabit(name) }
-        guard !habit.isAutomatic else { throw HelpyError.automaticHabit(name) }
-        return habit
-    }
-
-    func done(_ habit: HabitDefinition, at now: Date, layout: JournalLayout) throws -> Int {
-        if try habit.frequency() == .weekly {
-            return try layout.weekDailyPaths(containing: now, calendar: calendar).reduce(0) { try $0 + count(of: habit, inNoteAt: $1) }
-        }
-        let day = try HabitRules.effectiveDate(for: habit, at: now)
-        return try count(of: habit, inNoteAt: layout.dailyNotePath(for: day, calendar: calendar))
-    }
-
-    /// A note that does not exist yet counts as 0, as in Helpy.
-    func count(of habit: HabitDefinition, inNoteAt path: String) throws -> Int {
-        guard files.exists(path) else { return 0 }
-        return try DailyNote(text: files.read(path), path: path).count(of: habit.name)
+    func runtime(_ sidecar: Sidecar) throws -> HelpyRuntime {
+        try HelpyRuntime(host: HabitHost(files: files, sidecarText: sidecar.text))
     }
 }
 
-/// The part of `_app/tasks-index.json` the widget reads. Only schema 2 is understood.
-struct Sidecar: Decodable {
-    struct Habits: Decodable {
-        let definitions: [HabitDefinition]
+/// `_app/tasks-index.json`, whose habit definitions Helpy's code reads through the adapter
+/// port and the widget shows. Only schema 2 is understood.
+struct Sidecar {
+    struct Payload: Decodable {
+        struct Habits: Decodable {
+            let definitions: [HabitDefinition]
+        }
+
+        let schema: Int
+        let habits: Habits
     }
 
-    let schema: Int
-    let habits: Habits
+    let text: String
+    let definitions: [HabitDefinition]
 
-    static func decode(_ text: String) throws -> Sidecar {
-        let sidecar = try JSONDecoder().decode(Sidecar.self, from: Data(text.utf8))
-        guard sidecar.schema == 2 else { throw HelpyError.unsupportedSidecarSchema(sidecar.schema) }
-        return sidecar
+    static func read(from files: VaultFiles) throws -> Sidecar {
+        let text = try files.read(HabitVault.sidecarPath)
+        let payload = try JSONDecoder().decode(Payload.self, from: Data(text.utf8))
+        guard payload.schema == 2 else { throw HelpyError.unsupportedSidecarSchema(payload.schema) }
+        return Sidecar(text: text, definitions: payload.habits.definitions)
     }
 }

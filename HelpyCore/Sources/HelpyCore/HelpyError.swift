@@ -7,12 +7,11 @@ public enum HelpyError: LocalizedError, Equatable {
     case vaultAccessDenied(String)
     case notHelpyVault(String)
     case unsupportedSidecarSchema(Int)
-    case journalConfigUnreadable(String)
-    case unknownFrequency(String)
-    case invalidDayStartHour(Int)
-    case unknownHabit(String)
-    case automaticHabit(String)
-    case dailyNoteMissing(String)
+    /// An error from Helpy's own code (`HelpyRuntime`), carrying Helpy's message as is.
+    case helpyCodeFailed(String)
+    case helpyCodePending
+    case missingProgress(String)
+    case habitValueNotInteger(name: String, value: String)
     case missingFrontmatter(String)
     case unsupportedHabitsBlock(String)
     case nonNumericHabit(String)
@@ -28,12 +27,10 @@ public enum HelpyError: LocalizedError, Equatable {
         case .vaultAccessDenied(let path): return "Accès refusé au coffre (\(path)) : choisis à nouveau le dossier dans l’app."
         case .notHelpyVault(let path): return "Ce dossier n’est pas le coffre Helpy : \(path) introuvable."
         case .unsupportedSidecarSchema(let schema): return "tasks-index.json : schéma \(schema) inconnu (attendu 2)."
-        case .journalConfigUnreadable(let detail): return "journal.config.js illisible : \(detail)."
-        case .unknownFrequency(let raw): return "Habitude : fréquence inconnue « \(raw) »."
-        case .invalidDayStartHour(let hour): return "Habitude : day_start_hour invalide « \(hour) »."
-        case .unknownHabit(let name): return "Habitude inconnue : \(name)."
-        case .automaticHabit(let name): return "« \(name) » est automatique : elle se remplit depuis Anki."
-        case .dailyNoteMissing(let path): return "Note du jour introuvable : \(path)."
+        case .helpyCodeFailed(let message): return message
+        case .helpyCodePending: return "Le code de Helpy n’a pas répondu : sa promesse est restée en attente."
+        case .missingProgress(let name): return "Helpy n’a pas compté « \(name) »."
+        case .habitValueNotInteger(let name, let value): return "Helpy veut écrire « \(value) » pour « \(name) » : pas un nombre entier."
         case .missingFrontmatter(let path): return "Pas de propriétés YAML dans \(path)."
         case .unsupportedHabitsBlock(let line): return "Bloc habits: non pris en charge : « \(line) »."
         case .nonNumericHabit(let name): return "La valeur de « \(name) » n’est pas un nombre."

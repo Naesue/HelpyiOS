@@ -1,0 +1,50 @@
+# CLAUDE.md
+
+The iPhone app and home-screen widgets for the Helpy Obsidian vault. Swift and SwiftUI with WidgetKit and App Intents, built unsigned by CI and signed on the PC with iloader. User-facing text is French; code and comments are English.
+
+## Rule: never replicate Helpy's logic
+
+Helpy (`~/Documents/o1.Projets/Personnels/Helpy`, code in `vault/_app/CustomJS/src/`) owns every domain rule. This repo runs Helpy's code or reads what Helpy publishes. It never re-implements a rule in Swift, not even a "small" one and not as a stopgap.
+
+- **Search Helpy before writing any rule.** Counting, wrapping, toggling, goals, day boundaries, week brackets, daily-note paths, what a frontmatter value means: grep `vault/_app/CustomJS/src` first. If Helpy has it, call it.
+- **Call it through the bridge.** `HelpyRuntime` boots Helpy's code in JavaScriptCore from the vault's own sources. Helpy's `ComponentLoader` evaluates the files that Helpy's registries (`system/shared.registry.js`, `domain/habit/habit.registry.js`) name. `HabitBridge` knows registry names (`habitIncrementAction`, `dateArithmetic`) and port names (`obsidianHabitAdapter`). It never knows file paths, constructor order or rules. A new capability means resolving another registry entry, never porting a class.
+- **Or read what Helpy publishes.** `_app/tasks-index.json`, whose contract is Helpy's `vault/_app/sidecar-schema.md`. Assert `schema == 2`.
+- **Missing in Helpy? Add it there first**, with Helpy's tests, then call it from here.
+- **What Swift owns:**
+  - The platform side of a port. `HabitHost` gives Helpy vault files through `NSFileCoordinator`, and `DailyNote` reads and writes the `habits:` frontmatter. That is the job Obsidian's `metadataCache` and `processFrontMatter` do in Helpy's own adapter.
+  - The composition root (`HabitBridge`).
+  - Presentation: SwiftUI views, tile order, display names.
+  - App-group and bookmark plumbing, and the signing profile.
+
+  A port hands Helpy raw values and lets Helpy decide what they mean: `DailyNote.habitValues` passes a non-number as its raw text, and Helpy counts it as 0.
+- **One sanctioned copy:** `Widget/Palette.swift` mirrors `$habit-tones` in Helpy's `vault/.obsidian/sass/settings/_colors-palette.scss`, because SCSS can't run here. Change both together.
+- **Check after Helpy changes the habit graph** (its registries, `HabitIncrementAction`, or the adapter port): run `node scripts/check-helpy-bridge.mjs`.
+
+## Commands
+
+| Command | Runs on | What it does |
+| --- | --- | --- |
+| `swift test --package-path HelpyCore` | Mac, CI | HelpyCore tests |
+| `xcodegen generate` | Mac, CI | Generates `Helpy.xcodeproj` from `project.yml` (gitignored) |
+| `node scripts/check-helpy-bridge.mjs [vault]` | Any machine with Helpy at `../Helpy` | Runs `HabitBridge` against Helpy's real code; notes stay in memory |
+
+The Linux PC has no Swift toolchain, so CI is the only Swift check. `.github/workflows/build.yml` runs on every push to `main` (or by hand): it runs the tests, generates the project and uploads the unsigned IPA as `Helpy-ipa`.
+
+## Layout
+
+- `HelpyCore/`: Swift package shared by the app and the widget.
+  - `HabitVault`: the public API (`progress()`, `bump(name)`, `isHelpyVault`). `Sidecar` in the same file reads `_app/tasks-index.json`.
+  - `HelpyRuntime`: the `JSContext`. It boots Helpy's action through `HabitBridge`, calls `getProgress` and `increment`, and waits for their promises. JavaScriptCore runs pending promise jobs before a call returns to Swift, and every vault access is synchronous, so a promise still pending is a bug and fails loud.
+  - `HabitBridge`: the JavaScript composition root, between `// BRIDGE_START` and `// BRIDGE_END` (the Node check extracts it from there).
+  - `HabitHost`: the iPhone side of Helpy's habit adapter port (`services/adapters/obsidian/Habit.js`). A Swift error crosses into JavaScript as an exception and comes back as `HelpyError.helpyCodeFailed(message)`. Helpy reads a note, then writes it, in two separate coordinated accesses, as it does in Obsidian.
+  - `DailyNote`: line-based `habits:` edits that keep every other byte. It fails loud on YAML shapes it doesn't know.
+  - `VaultFiles`, `SharedContainer` (app group `group.<app bundle ID>`, vault bookmark, last tap failure), `SigningProfile`, `HelpyError` (every failure, worded in French for the red tile).
+- `App/`: picks the vault folder, lists and bumps habits, shows when the signature expires.
+- `Widget/`: the habit grid and `BumpHabitIntent`, which bumps a habit inside the widget.
+- `scripts/check-helpy-bridge.mjs`: the bridge against a Helpy checkout.
+
+## Conventions
+
+- **Fail loud.** Every failure reaches the widget's red banner or the app's error section. No placeholder data.
+- **Swift tests don't test Helpy's rules.** `HabitVaultTests` boot the bridge on stand-in modules (`Fixtures.helpySources`) with the same loader, registry and port shapes. They cover the bridge, the port and error travel. Helpy's rules are tested in Helpy and by the Node check.
+- **Bundle IDs:** iloader requires each extension's ID to be the app's ID plus a suffix. `SharedContainer` relies on `.widgets`.
