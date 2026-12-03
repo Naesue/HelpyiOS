@@ -26,6 +26,7 @@ Helpy (`~/Documents/o1.Projets/Personnels/Helpy`, code in `vault/_app/CustomJS/s
 | --- | --- | --- |
 | `swift test --package-path HelpyCore` | Mac, CI | HelpyCore tests |
 | `xcodegen generate` | Mac, CI | Generates `Helpy.xcodeproj` from `project.yml` (gitignored) |
+| `bash tests/run.sh` | PC, the epic child gate | The bridge check against Helpy main, then requires a green `build.yml` run of `HEAD`. Without one it prints the commands that make one: `git push -u origin HEAD`, `gh workflow run build.yml --ref <branch>`, `gh run watch` |
 | `node scripts/check-helpy-bridge.mjs [vault]` | Any machine with Helpy at `../Helpy`; Helpy's pre-commit | Runs `HabitBridge` against Helpy's real code; notes stay in memory |
 
 The Linux PC has no Swift toolchain, so CI is the only Swift check. `.github/workflows/build.yml` runs on every push to `main` (or by hand): it runs the tests, generates the project and uploads the unsigned IPA as `Helpy-ipa`.
