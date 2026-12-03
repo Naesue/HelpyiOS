@@ -80,13 +80,20 @@ private enum SVGElements {
 /// A path's `d` with the absolute commands Helpy's faces use: M, L and Q.
 private enum PathData {
     static func segments(_ data: String, source: String) throws -> [HelpyFace.Segment] {
-        var tokens = data.split(whereSeparator: { $0 == " " || $0 == "," })[...]
+        var tokens = scan(data)
         var segments: [HelpyFace.Segment] = []
         while let command = tokens.popFirst() {
             let numbers = try (0..<arity(of: command, source: source)).map { _ in try number(tokens.popFirst(), in: data, source: source) }
             segments.append(segment(command, numbers))
         }
         return segments
+    }
+
+    /// A letter sticks to its first number (`M16.4 10`); anything else is a token of its own, which
+    /// then reads as no number and fails loud.
+    private static func scan(_ data: String) -> ArraySlice<Substring> {
+        let expression = try! NSRegularExpression(pattern: #"[A-Za-z]|[-+]?(?:\d+\.?\d*|\.\d+)|[^\s,]"#)
+        return expression.matches(in: data, range: NSRange(data.startIndex..., in: data)).map { data[Range($0.range, in: data)!] }[...]
     }
 
     private static func arity(of command: Substring, source: String) throws -> Int {
