@@ -67,15 +67,15 @@ final class ChooseTaskModel {
         act("stop", task) { try $0.stop(task.path) } done: { self.load() }
     }
 
-    /// One tap: Helpy's action off the main thread, then the task tiles redrawn, then `done`. A
-    /// failure shows at the top of the list.
+    /// One tap: Helpy's action off the main thread, after any tile tap still running, then the task
+    /// tiles redrawn, then `done`. A failure shows at the top of the list.
     private func act(_ action: String, _ task: ChooseTask, _ work: @escaping @Sendable (TaskVault) throws -> Void, done: @escaping () async -> Void) {
         guard busyPath == nil else { return }
         HelpyLog.taps.log("\(action, privacy: .public) « \(task.name, privacy: .public) » from the app")
         busyPath = task.path
         Task {
             do {
-                try await Task.detached(priority: .userInitiated) { try SharedContainer.current().withTaskVault(work) }.value
+                try await Task.detached(priority: .userInitiated) { try SharedContainer.current().withTaskTap(work) }.value
                 WidgetCenter.shared.reloadTimelines(ofKind: HelpyWidgetKind.tasks.rawValue)
                 failure = nil
                 busyPath = nil

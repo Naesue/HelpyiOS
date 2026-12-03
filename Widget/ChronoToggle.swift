@@ -3,26 +3,21 @@ import HelpyCore
 import SwiftUI
 import WidgetKit
 
-/// ▶ and ■ as one toggle, on while her chrono runs: ▶ runs Helpy's `start`, ■ its `stop`. The
-/// system flips a toggle the moment she touches it, its optimistic state, so ■ shows at once on a
-/// ▶ (and ▶ on a ■), before Helpy's action has run; the reload then draws what Helpy published.
+/// ▶ and ■ as one toggle, on while her chrono runs. The system flips a toggle the moment she
+/// touches it, its optimistic state, so `face` draws ■ at once on a ▶ (and ▶ on a ■), with
+/// whatever else it holds, before Helpy's action has run; the reload then draws what Helpy
+/// published. The tap then runs what the face shows (`ChronoTaskIntent`).
 struct ChronoToggle<Face: View>: View {
     let task: TileTask
     let isRunning: Bool
     @ViewBuilder let face: (Bool) -> Face
 
     var body: some View {
-        toggle
-            .toggleStyle(ChronoToggleStyle(face: face))
-            .accessibilityLabel(isRunning ? "Arrêter le chrono : \(task.name)" : "Démarrer : \(task.name)")
-    }
-
-    @ViewBuilder private var toggle: some View {
-        if isRunning {
-            Toggle(isOn: true, intent: StopTaskIntent(path: task.path, taskName: task.name)) { Text("Arrêter le chrono") }
-        } else {
-            Toggle(isOn: false, intent: StartTaskIntent(path: task.path, taskName: task.name)) { Text("Démarrer le chrono") }
+        Toggle(isOn: isRunning, intent: ChronoTaskIntent(path: task.path, taskName: task.name)) {
+            Text(isRunning ? "Arrêter le chrono" : "Démarrer le chrono")
         }
+        .toggleStyle(ChronoToggleStyle(face: face))
+        .accessibilityLabel(isRunning ? "Arrêter le chrono : \(task.name)" : "Démarrer : \(task.name)")
     }
 }
 

@@ -55,6 +55,17 @@ final class AgendaTileTests: XCTestCase {
 
     /// 14:00, so the window starts at 13:00: the missed tasks that ended before it gather oldest
     /// first; one inside it, or not missed, stays out.
+    /// Her « Chercher colis » at 15:00, missed, at 16:32: one missed row, and no card of it at
+    /// the timeline's top edge as well (2026-12-03).
+    func testAMissedRowIsNotDrawnInTheTimelineToo() {
+        let window = TimelineWindow(now: at(16, 32))
+        let colis = task("Chercher colis", at: 15 * 60, lateAt: 15 * 60)
+        XCTAssertEqual(MissedTasks(blocks: [colis], before: window).shown.map(\.task.name), ["Chercher colis"])
+        XCTAssertFalse(window.shows(colis))
+        XCTAssertTrue(window.shows(task("Lessive", at: 16 * 60)))
+        XCTAssertFalse(window.shows(task("Dîner", at: window.endMinute)))
+    }
+
     func testMissedTasksBeforeTheWindowGatherOldestFirst() {
         let window = TimelineWindow(now: at(14, 0))
         let blocks = [task("Ranger", at: 10 * 60, lateAt: 10 * 60), task("Lire", at: 8 * 60), task("Appeler", at: 9 * 60, lateAt: 9 * 60),

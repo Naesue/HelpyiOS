@@ -18,25 +18,30 @@ struct ObsidianButton<Label: View>: View {
 }
 
 /// The task tiles' taps. Each runs inside the widget: Helpy's own action over the vault, then
-/// Helpy's refresh (`TaskVault`). Once it returns, WidgetKit reloads every tile of the tapped
-/// kind (`TaskWidget`), so both task tiles redraw from what Helpy published. A failure is kept for
-/// the tile's red banner, since an intent's own error never reaches the home screen, and logged
-/// (`HelpyLog.taps`) for `scripts/phone-log.sh`.
+/// Helpy's refresh (`TaskVault`), after any tap still running (`SharedContainer.withTaskTap`).
+/// Once it returns, WidgetKit reloads every tile of the tapped kind (`TaskWidget`), so both task
+/// tiles redraw from what Helpy published. A failure is kept for the tile's red banner, since an
+/// intent's own error never reaches the home screen, and logged (`HelpyLog.taps`) for
+/// `scripts/phone-log.sh`.
 enum TaskTap {
     static func run(_ action: String, _ name: String, _ work: (TaskVault) throws -> Void) throws {
         HelpyLog.taps.log("\(action, privacy: .public) « \(name, privacy: .public) »")
         let container = try SharedContainer.current()
-        try container.recordTaskTap(of: name) { try container.withTaskVault(work) }
+        try container.recordTaskTap(of: name) { try container.withTaskTap(work) }
     }
 }
 
-/// Triangle: the task's chrono starts (« en cours »).
-struct StartTaskIntent: AppIntent {
-    static let title: LocalizedStringResource = "Démarrer une tâche"
+/// ▶ and ■ (`ChronoToggle`). The system sets `value` to what the toggle shows once she has
+/// touched it: on runs Helpy's `start` (« en cours »), off its `stop`, and the task stays open. So
+/// a second tap before the tile redraws undoes the first, as its glyph says, instead of repeating
+/// it on a chrono already stopped.
+struct ChronoTaskIntent: SetValueIntent {
+    static let title: LocalizedStringResource = "Chrono d’une tâche"
     static let isDiscoverable = false
 
     @Parameter(title: "Note") var path: String
     @Parameter(title: "Tâche") var taskName: String
+    @Parameter(title: "En cours") var value: Bool
 
     init() {}
 
@@ -46,28 +51,11 @@ struct StartTaskIntent: AppIntent {
     }
 
     func perform() async throws -> some IntentResult {
-        try TaskTap.run("start", taskName) { try $0.start(path) }
-        return .result()
-    }
-}
-
-/// Square: the running chrono stops; the task stays open.
-struct StopTaskIntent: AppIntent {
-    static let title: LocalizedStringResource = "Arrêter le chrono"
-    static let isDiscoverable = false
-
-    @Parameter(title: "Note") var path: String
-    @Parameter(title: "Tâche") var taskName: String
-
-    init() {}
-
-    init(path: String, taskName: String) {
-        self.path = path
-        self.taskName = taskName
-    }
-
-    func perform() async throws -> some IntentResult {
-        try TaskTap.run("stop", taskName) { try $0.stop(path) }
+        if value {
+            try TaskTap.run("start", taskName) { try $0.start(path) }
+        } else {
+            try TaskTap.run("stop", taskName) { try $0.stop(path) }
+        }
         return .result()
     }
 }

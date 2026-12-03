@@ -60,6 +60,24 @@ final class SmallTileSnapshotTests: XCTestCase {
         try render("petit-en-retard", .loaded(.suggested(task("Payer le loyer", level: 4), start: nil, daysLate: 3)))
     }
 
+    /// Her tap on ■, before Helpy has stopped the chrono: the clock gives way to the pause sign,
+    /// ▶ shows, and the total stays.
+    func testAStopShowsAtOnce() throws {
+        try SnapshotRenderer.render("petit-arret-immediat", size: SnapshotRenderer.small) {
+            EnCoursChronoFace(chrono: .open(openStart: Date().addingTimeInterval(-(72 * 60 + 18)), closedTotalMs: 28 * 60_000),
+                              isRunning: false, date: Date(), notice: nil)
+                .padding(16).background(Tint(colours: task("Repasser les chemises", level: 3).colours))
+        }
+    }
+
+    /// Her tap on ▶ of a paused task: the pause sign goes, ■ shows.
+    func testAStartShowsAtOnce() throws {
+        try SnapshotRenderer.render("petit-relance-immediate", size: SnapshotRenderer.small) {
+            EnCoursChronoFace(chrono: .paused(workedMinutes: 65.5), isRunning: true, date: now, notice: nil)
+                .padding(16).background(Tint(colours: task("Repasser les chemises", level: 3).colours))
+        }
+    }
+
     func testATapFailureKeepsTheButtons() throws {
         try render("petit-echec-tap", .loaded(running(othersDoing: 0)), notices: ["« Repasser les chemises » : Tâche introuvable"])
     }

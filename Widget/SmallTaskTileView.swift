@@ -56,7 +56,8 @@ private struct TileBody: View {
 
 /// `#petit-en-cours`: the « en cours » band's first task. An open chrono's timer ticks by itself
 /// and its total moves with each entry, with ■ to stop it; one paused or never started stands
-/// still as the band's pill does, with ▶ to start it.
+/// still as the band's pill does, with ▶ to start it. The clock, ■ or ▶ and the total are one
+/// toggle (`ChronoToggle`), so a tap on any of them flips them all at once.
 private struct EnCoursTile: View {
     let task: TileTask
     let chrono: EnCoursChrono
@@ -72,18 +73,10 @@ private struct EnCoursTile: View {
                     .lineLimit(2).multilineTextAlignment(.center)
             }
             .padding(.horizontal, othersDoing > 0 ? 18 : 0)
-            Spacer(minLength: 4)
-            if let notice { FailureText(text: notice) } else { ChronoClock(chrono: chrono, date: date) }
-            Spacer(minLength: 4)
-            HStack {
-                ChronoAction(task: task, chrono: chrono)
-                Spacer(minLength: 2)
-                if case .open(let openStart, let closedTotalMs) = chrono {
-                    ChronoTotal(minutes: (closedTotalMs / 1000 + Int(date.timeIntervalSince(openStart))) / 60)
-                }
-                Spacer(minLength: 2)
-                DoneToggle(task: task, size: 34) { InkCheck() }
+            ChronoToggle(task: task, isRunning: chrono.isOpen) { isRunning in
+                EnCoursChronoFace(chrono: chrono, isRunning: isRunning, date: date, notice: notice)
             }
+            .overlay(alignment: .bottomTrailing) { DoneToggle(task: task, size: 34) { InkCheck() } }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .overlay(alignment: .topTrailing) {
@@ -107,49 +100,75 @@ struct InkCheck: View {
     }
 }
 
+/// The en-cours tile's chrono as the toggle shows it: the clock, ■ or ▶, and the total, with
+/// room on the right for the done circle laid over it. `isRunning` is the toggle's state, which
+/// the system flips the moment she taps, so the clock stops (or loses its pause sign) before
+/// Helpy has run; the reload then draws what Helpy published.
+struct EnCoursChronoFace: View {
+    let chrono: EnCoursChrono
+    let isRunning: Bool
+    let date: Date
+    let notice: String?
+
+    var body: some View {
+        VStack(spacing: 0) {
+            Spacer(minLength: 4)
+            if let notice { FailureText(text: notice) } else { ChronoClock(chrono: chrono, isRunning: isRunning, date: date) }
+            Spacer(minLength: 4)
+            HStack {
+                ChronoGlyph(isRunning: isRunning, size: 10)
+                    .foregroundStyle(TintInk.title)
+                    .frame(width: 34, height: 34)
+                    .background(TintInk.soft, in: Circle())
+                Spacer(minLength: 2)
+                if case .open(let openStart, let closedTotalMs) = chrono {
+                    ChronoTotal(minutes: (closedTotalMs / 1000 + Int(date.timeIntervalSince(openStart))) / 60)
+                }
+                Spacer(minLength: 2)
+                Color.clear.frame(width: 34, height: 34)
+            }
+        }
+    }
+}
+
+extension EnCoursChrono {
+    var isOpen: Bool {
+        if case .open = self { return true }
+        return false
+    }
+}
+
 /// The band's pill at the tile's size: an open chrono counts by itself; a paused one stands still
 /// at her worked time beside the band's pause sign; one never started reads the band's « — ».
+/// Tapped, before Helpy answers: a stopped chrono shows the pause sign alone, since the instant
+/// Helpy stops it is not known yet, and a started one stands still without it.
 private struct ChronoClock: View {
     let chrono: EnCoursChrono
+    let isRunning: Bool
     let date: Date
 
     var body: some View {
         Group {
             switch chrono {
             case .open(let openStart, _):
-                Text(timerInterval: openStart...Date.distantFuture, countsDown: false)
+                if isRunning { Text(timerInterval: openStart...Date.distantFuture, countsDown: false) } else { PauseSign() }
             case .paused(let workedMinutes):
                 HStack(spacing: 6) {
-                    Image(systemName: "pause.fill").font(.system(size: 18, weight: .bold))
+                    if !isRunning { PauseSign() }
                     Text(timerInterval: date.addingTimeInterval(-workedMinutes * 60)...Date.distantFuture, pauseTime: date, countsDown: false)
                 }
             case .notStarted:
-                Text("—")
+                if isRunning { Text(timerInterval: date...date, pauseTime: date, countsDown: false) } else { Text("—") }
             }
         }
-        .invalidatableContent()
         .font(HelpyFont.bold.size(36)).monospacedDigit().foregroundStyle(TintInk.title)
         .multilineTextAlignment(.center).lineLimit(1).minimumScaleFactor(0.6)
     }
 }
 
-/// ■ stops an open chrono; ▶ starts one paused or never started (Helpy's `start`).
-private struct ChronoAction: View {
-    let task: TileTask
-    let chrono: EnCoursChrono
-
+private struct PauseSign: View {
     var body: some View {
-        ChronoToggle(task: task, isRunning: isOpen) { isRunning in
-            ChronoGlyph(isRunning: isRunning, size: 10)
-                .foregroundStyle(TintInk.title)
-                .frame(width: 34, height: 34)
-                .background(TintInk.soft, in: Circle())
-        }
-    }
-
-    private var isOpen: Bool {
-        if case .open = chrono { return true }
-        return false
+        Image(systemName: "pause.fill").font(.system(size: 18, weight: .bold))
     }
 }
 

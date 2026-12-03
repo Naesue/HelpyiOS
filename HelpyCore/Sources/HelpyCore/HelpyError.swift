@@ -38,6 +38,7 @@ public enum HelpyError: LocalizedError, Equatable {
     case pillTierUnknown(String)
     case symbolUnknown(String)
     case faceUnreadable(path: String, detail: String)
+    case tapQueueUnavailable(String)
     case signingProfileMissing
     case signingProfileUnreadable(String)
 
@@ -63,6 +64,7 @@ public enum HelpyError: LocalizedError, Equatable {
         case .pillTierUnknown(let tier): return "Helpy colore une pastille « \(tier) », une teinte que l’app ne connaît pas : mets l’app à jour."
         case .symbolUnknown(let name): return "Helpy dessine l’icône « \(name) », que cet iPhone ne connaît pas."
         case .faceUnreadable(let path, let detail): return "Visage de Helpy illisible (\(path)) : \(detail)."
+        case .tapQueueUnavailable(let detail): return "Impossible d’attendre la fin du tap précédent : \(detail)."
         case .eventColourUnreadable(let name, let value):
             return "L’évènement « \(name) » n’a pas de couleur d’agenda lisible (_calendarColor : \(value ?? "absent"))."
         case .indexDateUnreadable(let field, let value): return "tasks-index.json : date illisible dans \(field) : « \(value) »."

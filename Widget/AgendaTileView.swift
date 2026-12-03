@@ -91,7 +91,7 @@ private struct TimelineGrid: View {
             let scale = TimelineScale(window: window, size: space.size)
             ZStack(alignment: .topLeading) {
                 ForEach(window.hours, id: \.self) { HourMark(hour: $0, scale: scale) }
-                ForEach(blocks, id: \.id) { block in
+                ForEach(blocks.filter(window.shows), id: \.id) { block in
                     let frame = scale.frame(of: block)
                     BlockCard(block: block, missed: block.missed(at: window.nowMinutes), hasEnded: block.end <= window.nowMinutes,
                               canStart: !running.contains(block.id))
@@ -168,6 +168,13 @@ struct TimelineWindow {
     }
 
     var endMinute: Int { firstMinute + Self.span * 60 }
+
+    /// Whether the timeline draws a block. One that ended before it is a missed row (or past),
+    /// one that starts after it is counted under it, and its card drawn outside would still spill
+    /// its text in, showing the task twice.
+    func shows(_ block: AgendaBlock) -> Bool {
+        block.end > firstMinute && block.start < endMinute
+    }
 
     /// The whole hours inside the window, where the grid draws its lines.
     var hours: [Int] { Array(((firstMinute + 59) / 60)...(endMinute / 60)) }

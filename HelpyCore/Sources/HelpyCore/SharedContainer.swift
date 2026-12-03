@@ -26,6 +26,7 @@ public struct SharedContainer {
     var bookmarkURL: URL { url.appendingPathComponent("vault.bookmark") }
     var tapFailureURL: URL { url.appendingPathComponent("last-tap-failure.txt") }
     var taskTapFailureURL: URL { url.appendingPathComponent("last-task-tap-failure.txt") }
+    var taskTapLockURL: URL { url.appendingPathComponent("task-tap.lock") }
 
     /// Remembers the folder the person picked, once it is known to be Helpy's vault.
     public func rememberVault(_ folder: URL) throws {
@@ -45,6 +46,23 @@ public struct SharedContainer {
     /// The task side of the remembered vault, its parsed frontmatter kept here, out of the vault.
     public func withTaskVault<T>(_ body: (TaskVault) throws -> T) throws -> T {
         try withVaultRoot { try body(TaskVault(root: $0, cacheFolder: url)) }
+    }
+
+    /// One task tap of the app or the widgets: Helpy's action runs once every tap before it has
+    /// finished, so it acts on the vault as they left it. A second ■ while Helpy still stops the
+    /// first one's chrono would otherwise find it open, or already closed, half-way.
+    public func withTaskTap<T>(_ body: (TaskVault) throws -> T) throws -> T {
+        try holdingTaskTapLock { try withTaskVault(body) }
+    }
+
+    /// An exclusive `flock` on a file of the group, so it holds across both processes; closing
+    /// the file releases it.
+    func holdingTaskTapLock<T>(_ body: () throws -> T) throws -> T {
+        let descriptor = open(taskTapLockURL.path, O_CREAT | O_RDWR, 0o600)
+        guard descriptor >= 0 else { throw HelpyError.tapQueueUnavailable(String(cString: strerror(errno))) }
+        defer { close(descriptor) }
+        guard flock(descriptor, LOCK_EX) == 0 else { throw HelpyError.tapQueueUnavailable(String(cString: strerror(errno))) }
+        return try body()
     }
 
     /// Every vault access of the app and the widgets, so each failure of Helpy's code names its build.
