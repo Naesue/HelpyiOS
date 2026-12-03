@@ -1,0 +1,36 @@
+name: phone-install
+
+# Builds tools/phone-install for the Linux PC, which has no Rust toolchain and
+# too little memory to build it; scripts/install-phone.sh downloads the binary.
+on:
+  push:
+    paths:
+      - tools/phone-install/**
+      - .github/workflows/phone-install.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Keyring's D-Bus headers
+        run: sudo apt-get update && sudo apt-get install -y libdbus-1-dev pkg-config
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: tools/phone-install
+
+      - name: Build
+        run: cargo build --release --manifest-path tools/phone-install/Cargo.toml
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: phone-install-linux
+          path: tools/phone-install/target/release/phone-install
+          retention-days: 90
