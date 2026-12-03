@@ -25,10 +25,45 @@ enum Fixtures {
     /// Where the stand-in action keeps "today's" note.
     static let todayPath = "Journal/2.md"
 
+    static let jsyamlPath = "_app/shared/external/js-yaml/dist/js-yaml.min.js"
+
+    /// A stand-in for the js-yaml `ObsidianApp` loads from the vault, reading the flat
+    /// frontmatter tests write: `key: value` lines and `- item` lists. It refuses any schema but
+    /// the core one, throws `YAMLException` as js-yaml does, and records each text it parses in
+    /// `parsedYAML`. The real js-yaml runs in `scripts/check-helpy-bridge.mjs`.
+    static let jsyaml = #"""
+    class YAMLException extends Error {}
+    const CORE_SCHEMA = {};
+    function scalar(raw) {
+      if (raw === "") return null;
+      if (/^-?\d+(\.\d+)?$/.test(raw)) return Number(raw);
+      if (raw === "true" || raw === "false") return raw === "true";
+      if (raw.startsWith('"')) return JSON.parse(raw);
+      if (raw.startsWith("'")) return raw.slice(1, -1).replace(/''/g, "'");
+      return raw;
+    }
+    function load(text, options) {
+      if (options?.schema !== CORE_SCHEMA) throw new Error("stand-in js-yaml: CORE_SCHEMA expected");
+      (globalThis.parsedYAML ??= []).push(text);
+      const map = {};
+      let key = null;
+      for (const line of text.split("\n").filter((line) => line.trim())) {
+        const item = /^\s+- (.*)$/.exec(line);
+        const pair = /^([\w-]+):\s*(.*)$/.exec(line);
+        if (item && key) map[key] = [...(map[key] ?? []), scalar(item[1])];
+        else if (pair && !(pair[1] in map)) map[(key = pair[1])] = scalar(pair[2]);
+        else throw new YAMLException(`stand-in js-yaml cannot read: ${line}`);
+      }
+      return map;
+    }
+    module.exports = { YAMLException, CORE_SCHEMA, load };
+    """#
+
     /// Stand-ins for Helpy's CustomJS at the paths `HabitBridge` loads: the same loader and
     /// container contracts, registry shape and adapter port, with none of Helpy's rules. Those
     /// run against the real Helpy in `scripts/check-helpy-bridge.mjs`.
     static let helpySources: [String: String] = [
+        jsyamlPath: jsyaml,
         "_app/CustomJS/src/system/ServiceRegistry.js": "class ServiceRegistry {}",
         "_app/CustomJS/src/system/DependencyContainer.js": #"""
         class DependencyContainer {

@@ -15,6 +15,10 @@ public enum HelpyError: LocalizedError, Equatable {
     case missingFrontmatter(String)
     case unsupportedHabitsBlock(String)
     case nonNumericHabit(String)
+    case frontmatterShapeUnknown(path: String, key: String)
+    case frontmatterUnreadable(path: String, detail: String)
+    case obsidianMemberMissing(String)
+    case linkAmbiguous(name: String, paths: [String])
     case signingProfileMissing
     case signingProfileUnreadable(String)
 
@@ -34,6 +38,11 @@ public enum HelpyError: LocalizedError, Equatable {
         case .missingFrontmatter(let path): return "Pas de propriétés YAML dans \(path)."
         case .unsupportedHabitsBlock(let line): return "Bloc habits: non pris en charge : « \(line) »."
         case .nonNumericHabit(let name): return "La valeur de « \(name) » n’est pas un nombre."
+        case .frontmatterShapeUnknown(let path, let key):
+            return "\(path) : « \(key) » est une liste, une table ou un texte sur plusieurs lignes, l’iPhone ne la modifie pas."
+        case .frontmatterUnreadable(let path, let detail): return "Propriétés YAML illisibles dans \(path) : \(detail)"
+        case .obsidianMemberMissing(let name): return "Le code de Helpy demande « \(name) » à Obsidian, et l’iPhone ne le fournit pas."
+        case .linkAmbiguous(let name, let paths): return "Le lien « \(name) » désigne plusieurs notes : \(paths.joined(separator: ", "))."
         case .signingProfileMissing: return "Aucun profil de signature dans l’app : réinstalle-la avec iloader."
         case .signingProfileUnreadable(let detail): return "Profil de signature illisible : \(detail)."
         }
