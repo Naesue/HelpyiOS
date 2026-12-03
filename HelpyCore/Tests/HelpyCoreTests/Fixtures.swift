@@ -117,6 +117,7 @@ enum Fixtures {
             this.loaded = {};
           }
           async bootstrapFor(names, registryPaths, instances) {
+            globalThis.bootstrapped = { names, registryPaths };
             Object.assign(this.services, instances);
             const entries = {};
             for (const path of registryPaths) {
@@ -167,7 +168,7 @@ enum Fixtures {
             #"{ name: "journalConfig", path: "Fake/journal.config.js", className: "CONFIG_EXPORTS", type: "exports", dependencies: [] }"#,
         ]),
         "_app/CustomJS/src/domain/habit/habit.registry.js": habitRegistry(actionDependencies: #"["obsidianHabitAdapter", "habitConfig", "clock"]"#),
-        "Fake/DateArithmetic.js": "class DateArithmetic { static day(date) { return date.getDate(); } }",
+        "Fake/DateArithmetic.js": "class DateArithmetic { static day(date) { return date.getDate(); } static nowIso() { return new Date().toISOString(); } }",
         "Fake/Clock.js": "class Clock { constructor(dateArithmetic) {} now() { return new Date(2026, 11, 2, 12); } }",
         "Fake/journal.config.js": #"exports.JOURNAL_BASE = "Journal";"#,
         "Fake/habit.config.js": "exports.JOURNAL_BASE = journalConfig.JOURNAL_BASE;",
@@ -211,9 +212,94 @@ enum Fixtures {
         return (HabitVault(root: root), root)
     }
 
+    /// The names `TaskBridge` asks Helpy's container for: its two services, then the ones Helpy's
+    /// code reaches through `window.customJS` without declaring them.
+    static let reachedUndeclared = ["taskSort", "taskFilter", "taskGraphRulesClass", "dateParser", "formatConfig", "nameResolver", "phoneFormatter"]
+    static let taskBridgeNames = ["taskChronoActions", "sidecarIndex"] + reachedUndeclared
+
+    static let sidecarRegistryPath = "_app/CustomJS/src/services/actions/sidecar/sidecar.registry.js"
+    static let taskRegistryPaths = [
+        "_app/CustomJS/src/system/shared.registry.js",
+        "_app/CustomJS/src/domain/task/task.registry.js",
+        sidecarRegistryPath,
+        "_app/CustomJS/src/domain/calendar/calendar.registry.js",
+        "_app/CustomJS/src/domain/habit/habit.registry.js",
+        "_app/CustomJS/src/domain/agenda/agenda.registry.js",
+    ]
+
+    /// Stand-ins for the task side of Helpy's CustomJS at the paths `TaskBridge` loads: Helpy's
+    /// names over the `app` they reach, with none of Helpy's rules. Its action writes the note's
+    /// frontmatter through Obsidian's `processFrontMatter`, and its refresh publishes
+    /// `Fake/next-index.json` as the index.
+    static let taskSources: [String: String] = [
+        "_app/CustomJS/src/domain/task/task.registry.js": registry([
+            #"{ name: "obsidianAdapter", path: "Fake/ObsidianAdapter.js", className: "ObsidianAdapter", type: "instance", dependencies: [] }"#,
+            #"{ name: "taskChronoActions", path: "Fake/TaskChronoActions.js", className: "TaskChronoActions", type: "instance", dependencies: ["obsidianAdapter"], expose: true }"#,
+        ] + reachedUndeclared.map { #"{ name: "\#($0)", path: "Fake/Nothing.js", className: "Nothing", type: "static", dependencies: [] }"# }),
+        sidecarRegistryPath: sidecarRegistry(className: "SidecarIndex"),
+        "_app/CustomJS/src/domain/calendar/calendar.registry.js": registry([]),
+        "_app/CustomJS/src/domain/agenda/agenda.registry.js": registry([]),
+        "Fake/Nothing.js": "class Nothing {}",
+        "Fake/ObsidianAdapter.js": "class ObsidianAdapter { initialize(app) { this.app = app; } }",
+        "Fake/TaskChronoActions.js": #"""
+        class TaskChronoActions {
+          constructor(adapter) {
+            this.adapter = adapter;
+          }
+          async start(path, startedAt) {
+            await this.#set(path, { status: "doing", started: startedAt, chrono: crypto.randomUUID() });
+          }
+          async stop(path) {
+            await this.#set(path, { status: "todo" });
+          }
+          async complete(path, completedAt) {
+            await this.#set(path, { status: "done", completedDate: completedAt });
+          }
+          async #set(path, fields) {
+            const file = this.adapter.app.vault.getAbstractFileByPath(path);
+            if (!file) throw new Error(`Tâche introuvable : ${path}`);
+            console.info(`stand-in: ${path}`);
+            await this.adapter.app.fileManager.processFrontMatter(file, (frontmatter) => Object.assign(frontmatter, fields));
+          }
+        }
+        """#,
+        "Fake/SidecarIndex.js": #"""
+        class SidecarIndex {
+          constructor(adapter) {
+            this.adapter = adapter;
+          }
+          async refresh() {
+            const text = await this.adapter.app.vault.adapter.read("Fake/next-index.json");
+            await this.adapter.app.vault.adapter.write("_app/tasks-index.json", text);
+            return JSON.parse(text);
+          }
+        }
+        """#,
+        "Fake/DesktopSidecarIndex.js": "class DesktopSidecarIndex { async refresh() { return null; } }",
+    ]
+
+    static func sidecarRegistry(className: String) -> String {
+        registry([#"{ name: "sidecarIndex", path: "Fake/\#(className).js", className: "\#(className)", type: "instance", dependencies: ["obsidianAdapter", "dateArithmetic"] }"#])
+    }
+
     /// A throwaway vault holding only the given index.
     static func taskVault(_ index: String) throws -> TaskVault {
-        TaskVault(root: try write([HabitVault.sidecarPath: index]))
+        TaskVault(root: try write([HabitVault.sidecarPath: index]), cacheFolder: try cacheFolder())
+    }
+
+    /// A throwaway vault for `TaskBridge`: the stand-in Helpy sources, the index of 2026-12-03,
+    /// the one the stand-in refresh publishes next (2026-12-04), and the given files.
+    static func taskBridgeVault(_ files: [String: String]) throws -> (TaskVault, URL) {
+        let indexes = [HabitVault.sidecarPath: index(), "Fake/next-index.json": index(today: "2026-12-04")]
+        let root = try write(helpySources.merging(taskSources) { $1 }.merging(indexes) { $1 }.merging(files) { $1 })
+        return (TaskVault(root: root, cacheFolder: try cacheFolder()), root)
+    }
+
+    /// An empty folder outside any vault, as the app group is.
+    static func cacheFolder() throws -> URL {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        return folder
     }
 
     private static func write(_ files: [String: String]) throws -> URL {

@@ -14,6 +14,7 @@ public enum HelpyError: LocalizedError, Equatable {
     /// An error from Helpy's own code (`HelpyRuntime`), carrying Helpy's message as is.
     case helpyCodeFailed(String)
     case helpyCodePending
+    case indexNotRewritten
     case missingProgress(String)
     case habitValueNotInteger(name: String, value: String)
     case missingFrontmatter(String)
@@ -41,6 +42,7 @@ public enum HelpyError: LocalizedError, Equatable {
         case .indexDateUnreadable(let field, let value): return "tasks-index.json : date illisible dans \(field) : « \(value) »."
         case .helpyCodeFailed(let message): return message
         case .helpyCodePending: return "Le code de Helpy n’a pas répondu : sa promesse est restée en attente."
+        case .indexNotRewritten: return "Helpy refuse d’écrire tasks-index.json sur cet appareil : sidecarIndex.refresh() a rendu null."
         case .missingProgress(let name): return "Helpy n’a pas compté « \(name) »."
         case .habitValueNotInteger(let name, let value): return "Helpy veut écrire « \(value) » pour « \(name) » : pas un nombre entier."
         case .missingFrontmatter(let path): return "Pas de propriétés YAML dans \(path)."
