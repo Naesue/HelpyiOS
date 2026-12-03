@@ -17,6 +17,14 @@ final class FrontmatterTests: XCTestCase {
       Two lines
       of text
     tags: [dev, ios]
+    reminders:
+      - type: relative
+        offset: PT0M
+    steps:
+      - - nested
+    notes:
+      - a line
+        that goes on
     claudeStartedAt: 2026-12-03T10:00:00+01:00
     ---
     ## Objectif
@@ -24,14 +32,40 @@ final class FrontmatterTests: XCTestCase {
     status: todo stays in the body.
     """
 
-    func edited(_ edits: [Frontmatter.Edit]) throws -> String {
-        var note = Frontmatter(text: taskNote, path: "t.md")
+    /// A recurring task laid out as Obsidian writes one in her vault, with a quoted instance and a
+    /// bare-text one a hand edit leaves.
+    let recurringNote = """
+    ---
+    name: Lessive
+    status: todo
+    recurrence_anchor: completion
+    recurrence: FREQ=WEEKLY;BYDAY=MO
+    scheduled: 2026-12-02T16:00
+    complete_instances:
+      - 2026-07-04
+      - "2026-07-07"
+    skipped_instances: 2026-04-27
+    tags: []
+    ---
+    Body
+    """
+
+    func edited(_ edits: [Frontmatter.Edit], in text: String) throws -> String {
+        var note = Frontmatter(text: text, path: "t.md")
         try note.apply(edits)
         return note.text
     }
 
+    func edited(_ edits: [Frontmatter.Edit]) throws -> String {
+        try edited(edits, in: taskNote)
+    }
+
     func noteReplacing(_ old: String, with new: String) -> String {
         taskNote.replacingOccurrences(of: old, with: new)
+    }
+
+    func recurringReplacing(_ old: String, with new: String) -> String {
+        recurringNote.replacingOccurrences(of: old, with: new)
     }
 
     func testReplacingAValueChangesOnlyItsLine() throws {
@@ -106,14 +140,62 @@ final class FrontmatterTests: XCTestCase {
         XCTAssertEqual(try edited(edits), expected)
     }
 
-    func testListsMapsAndMultiLineTextAreRefusedAndTheNoteStaysWhole() {
-        for key in ["agentWrites", "calendar", "summary", "tags"] {
+    func testANewListIsWrittenAsObsidianWritesIt() throws {
+        XCTAssertEqual(
+            try edited([.set("contexts", .list(["téléphone", "[[Dev]]"]))]),
+            noteReplacing("+01:00\n---\n", with: "+01:00\ncontexts:\n  - téléphone\n  - \"[[Dev]]\"\n---\n")
+        )
+    }
+
+    func testAppendingToAListKeepsItsItemsAndTheirQuotes() throws {
+        XCTAssertEqual(
+            try edited([.set("complete_instances", .list(["2026-07-04", "2026-07-07", "2026-12-02"]))], in: recurringNote),
+            recurringReplacing("  - \"2026-07-07\"\n", with: "  - \"2026-07-07\"\n  - 2026-12-02\n")
+        )
+    }
+
+    func testABareTextBecomesAList() throws {
+        XCTAssertEqual(
+            try edited([.set("skipped_instances", .list(["2026-04-27", "2026-12-02"]))], in: recurringNote),
+            recurringReplacing("skipped_instances: 2026-04-27\n", with: "skipped_instances:\n  - 2026-04-27\n  - 2026-12-02\n")
+        )
+    }
+
+    func testAnEmptyListIsWrittenAsObsidianWritesIt() throws {
+        let instances = "complete_instances:\n  - 2026-07-04\n  - \"2026-07-07\"\n"
+        XCTAssertEqual(try edited([.set("complete_instances", .list([]))], in: recurringNote), recurringReplacing(instances, with: "complete_instances: []\n"))
+        XCTAssertEqual(try edited([.set("tags", .list(["linge"]))], in: recurringNote), recurringReplacing("tags: []\n", with: "tags:\n  - linge\n"))
+    }
+
+    func testAListReplacedByAOneLineValueLosesAllItsItems() throws {
+        XCTAssertEqual(
+            try edited([.set("complete_instances", .text("2026-12-02"))], in: recurringNote),
+            recurringReplacing("complete_instances:\n  - 2026-07-04\n  - \"2026-07-07\"\n", with: "complete_instances: 2026-12-02\n")
+        )
+    }
+
+    func testDeletingKeysRemovesEveryLineTheyHold() throws {
+        let edits: [Frontmatter.Edit] = [.remove("recurrence"), .remove("recurrence_anchor"), .remove("complete_instances")]
+        let expected = """
+        ---
+        name: Lessive
+        status: todo
+        scheduled: 2026-12-02T16:00
+        skipped_instances: 2026-04-27
+        tags: []
+        ---
+        Body
+        """
+        XCTAssertEqual(try edited(edits, in: recurringNote), expected)
+    }
+
+    func testMapsNestedListsAndMultiLineTextAreRefusedAndTheNoteStaysWhole() {
+        for key in ["calendar", "summary", "tags", "reminders", "steps", "notes"] {
             var note = Frontmatter(text: taskNote, path: "t.md")
-            XCTAssertThrowsError(try note.apply([.set("status", .text("done")), .set(key, .text("x"))])) {
-                XCTAssertEqual($0 as? HelpyError, .frontmatterShapeUnknown(path: "t.md", key: key))
-            }
-            XCTAssertThrowsError(try note.apply([.remove(key)])) {
-                XCTAssertEqual($0 as? HelpyError, .frontmatterShapeUnknown(path: "t.md", key: key))
+            for edit: Frontmatter.Edit in [.set(key, .text("x")), .set(key, .list(["x"])), .remove(key)] {
+                XCTAssertThrowsError(try note.apply([.set("status", .text("done")), edit])) {
+                    XCTAssertEqual($0 as? HelpyError, .frontmatterShapeUnknown(path: "t.md", key: key))
+                }
             }
             XCTAssertEqual(note.text, taskNote, key)
         }

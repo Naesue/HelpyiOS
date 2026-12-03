@@ -18,7 +18,8 @@ struct SmallTaskWidget: Widget {
 }
 
 /// Her day as Helpy last published it, redrawn each minute for an hour: the running total and the
-/// countdown move without a reload, and a tap reloads at once.
+/// countdown move without a reload. It loads again after the hour, or at midnight when that comes
+/// first; a tap reloads at once.
 struct TaskTileProvider: TimelineProvider {
     func placeholder(in context: Context) -> TaskTileEntry {
         TaskTileEntry(date: Date(), state: .loaded(.nothingToSuggest), notices: [])
@@ -29,7 +30,7 @@ struct TaskTileProvider: TimelineProvider {
     }
 
     func getTimeline(in context: Context, completion: @escaping (Timeline<TaskTileEntry>) -> Void) {
-        completion(Timeline(entries: Self.load(at: Date()).redrawn(every: 60, count: 60), policy: .atEnd))
+        completion(Self.load(at: Date()).timeline(redrawnEvery: 60, count: 60, reloadAfter: 60 * 60))
     }
 
     static func load(at now: Date) -> TaskTileEntry {
@@ -45,7 +46,7 @@ enum TileState<Content> {
     case failed(String)
 }
 
-/// A task tile's entry. Any failure, a day Helpy built for another date included, is the banner.
+/// A task tile's entry. Any failure, a refresh of Helpy's day that failed included, is the banner.
 struct DayEntry<Content>: TimelineEntry {
     let date: Date
     let state: TileState<Content>
@@ -63,22 +64,22 @@ struct DayEntry<Content>: TimelineEntry {
         }
     }
 
-    /// This entry again every `step` seconds, `count` times, none past midnight: the next day
-    /// needs Helpy's new day.
-    func redrawn(every step: TimeInterval, count: Int) -> [DayEntry] {
-        let midnight = Calendar.current.date(byAdding: .day, value: 1, to: Calendar.current.startOfDay(for: date))!
-        return (0..<count).map { date.addingTimeInterval(Double($0) * step) }
+    /// The next local midnight, where the day Helpy published ends.
+    var midnight: Date {
+        Calendar.current.date(byAdding: .day, value: 1, to: Calendar.current.startOfDay(for: date))!
+    }
+
+    /// This entry redrawn every `step` seconds, `count` times, then a load after `interval`. Both
+    /// stop at midnight, so the next day loads as it starts and `TaskVault.day(on:)` has Helpy
+    /// republish it.
+    func timeline(redrawnEvery step: TimeInterval, count: Int, reloadAfter interval: TimeInterval) -> Timeline<DayEntry> {
+        Timeline(entries: redrawn(every: step, count: count), policy: .after(min(date.addingTimeInterval(interval), midnight)))
+    }
+
+    private func redrawn(every step: TimeInterval, count: Int) -> [DayEntry] {
+        (0..<count).map { date.addingTimeInterval(Double($0) * step) }
             .filter { $0 < midnight }
             .map { DayEntry(date: $0, state: state, notices: notices) }
-    }
-}
-
-extension TaskVault {
-    /// Her day, refused when Helpy built it for another date than the device's.
-    func day(on now: Date) throws -> HelpyDay {
-        let day = try self.day()
-        guard day.today == DayKey.of(now) else { throw HelpyError.dayNotToday }
-        return day
     }
 }
 
@@ -120,16 +121,5 @@ extension TileTask {
         let level = try fields.importance(of: task)
         guard Palette.importance.indices.contains(level) else { throw HelpyError.importanceOutsidePalette(name: task.name, level: level) }
         self.init(name: task.name, path: task.path, level: level)
-    }
-}
-
-/// The device's date as Helpy writes `today`.
-enum DayKey {
-    static func of(_ date: Date) -> String {
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.calendar = Calendar(identifier: .gregorian)
-        formatter.dateFormat = "yyyy-MM-dd"
-        return formatter.string(from: date)
     }
 }

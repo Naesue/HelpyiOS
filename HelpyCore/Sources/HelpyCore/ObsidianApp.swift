@@ -163,7 +163,7 @@ struct ObsidianApp {
         return notes[0] ?? null;
       }
 
-      // Each changed key goes to `Frontmatter`, which rewrites only its line.
+      // Each changed key goes to `Frontmatter`, which rewrites only its lines.
       async function processFrontMatter(file, fn) {
         const text = host.read(file.path);
         const after = parseForWrite(text, file.path);
@@ -186,6 +186,7 @@ struct ObsidianApp {
         if (value === null) return { key, kind: "null" };
         if (typeof value === "string") return { key, kind: "text", text: value };
         if (typeof value === "boolean" || Number.isFinite(value)) return { key, kind: "literal", text: String(value) };
+        if (Array.isArray(value) && value.every((item) => typeof item === "string")) return { key, kind: "list", items: value };
         return { key, kind: "other" };
       }
 

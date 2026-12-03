@@ -216,34 +216,28 @@ enum Fixtures {
         return (HabitVault(root: root), root)
     }
 
-    /// The names `TaskBridge` asks Helpy's container for: its two services, then the ones Helpy's
-    /// code reaches through `window.customJS` without declaring them.
-    static let reachedUndeclared = ["taskSort", "taskFilter", "taskGraphRulesClass", "dateParser", "formatConfig", "nameResolver", "phoneFormatter"]
-    static let taskBridgeNames = ["taskChronoActions", "sidecarIndex"] + reachedUndeclared
+    /// The registries `TaskBridge` hands Helpy's container, in its order, read from its source.
+    static let taskRegistryPaths = TaskBridge.source.components(separatedBy: "\"").filter { $0.hasSuffix(".registry.js") }
 
-    static let sidecarRegistryPath = "_app/CustomJS/src/services/actions/sidecar/sidecar.registry.js"
-    static let taskRegistryPaths = [
-        "_app/CustomJS/src/system/shared.registry.js",
-        "_app/CustomJS/src/domain/task/task.registry.js",
-        sidecarRegistryPath,
-        "_app/CustomJS/src/domain/calendar/calendar.registry.js",
-        "_app/CustomJS/src/domain/habit/habit.registry.js",
-        "_app/CustomJS/src/domain/agenda/agenda.registry.js",
-    ]
+    /// `TaskBridge`'s registry named `<name>.registry.js`.
+    static func taskRegistryPath(_ name: String) -> String {
+        taskRegistryPaths.first(where: { $0.hasSuffix("/\(name).registry.js") })!
+    }
+
+    static let sidecarRegistryPath = taskRegistryPath("sidecar")
 
     /// Stand-ins for the task side of Helpy's CustomJS at the paths `TaskBridge` loads: Helpy's
     /// names over the `app` they reach, with none of Helpy's rules. Its action writes the note's
     /// frontmatter through Obsidian's `processFrontMatter`, and its refresh publishes
     /// `Fake/next-index.json` as the index.
     static let taskSources: [String: String] = [
-        "_app/CustomJS/src/domain/task/task.registry.js": registry([
+        taskRegistryPath("task"): registry([
             #"{ name: "obsidianAdapter", path: "Fake/ObsidianAdapter.js", className: "ObsidianAdapter", type: "instance", dependencies: [] }"#,
             #"{ name: "taskChronoActions", path: "Fake/TaskChronoActions.js", className: "TaskChronoActions", type: "instance", dependencies: ["obsidianAdapter"], expose: true }"#,
-        ] + reachedUndeclared.map { #"{ name: "\#($0)", path: "Fake/Nothing.js", className: "Nothing", type: "static", dependencies: [] }"# }),
+        ]),
         sidecarRegistryPath: sidecarRegistry(className: "SidecarIndex"),
-        "_app/CustomJS/src/domain/calendar/calendar.registry.js": registry([]),
-        "_app/CustomJS/src/domain/agenda/agenda.registry.js": registry([]),
-        "Fake/Nothing.js": "class Nothing {}",
+        taskRegistryPath("calendar"): registry([]),
+        taskRegistryPath("agenda"): registry([]),
         "Fake/ObsidianAdapter.js": "class ObsidianAdapter { initialize(app) { this.app = app; } }",
         "Fake/TaskChronoActions.js": #"""
         class TaskChronoActions {

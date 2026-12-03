@@ -3,31 +3,16 @@ import JavaScriptCore
 
 /// The script that boots Helpy's own `TaskFieldRules` from the vault's sources, so a tile asks
 /// Helpy what a task's fields mean (a note without `importance` tints as Helpy's task rows do)
-/// instead of deciding it here. Like `HabitBridge`, it knows the system file paths, the shared
-/// and task registries and the name it asks for, never a rule. `scripts/check-helpy-bridge.mjs`
-/// runs it against a Helpy checkout.
+/// instead of deciding it here. Like `HabitBridge`, it hands the shared boot (`HelpyContainer`)
+/// the shared and task registries and the name it asks for, never a rule.
+/// `scripts/check-helpy-bridge.mjs` runs it against a Helpy checkout.
 enum TaskFieldBridge {
     static let source = #"""
     // BRIDGE_START
     (async function bootTaskFieldRules(host) {
-      const SYSTEM = "_app/CustomJS/src/system";
-      const REGISTRY_PATHS = [`${SYSTEM}/shared.registry.js`, "_app/CustomJS/src/domain/task/task.registry.js"];
-
-      // Same evaluation as Helpy's BootContainer.
-      function bootLoader(source) {
-        const cleaned = source.replace(/\/\/ EXPORTS_START[\s\S]*?\/\/ EXPORTS_END/g, "");
-        const ComponentLoader = new Function(`${cleaned}; return ComponentLoader;`)();
-        return new ComponentLoader();
-      }
-
-      globalThis.window = globalThis;
-      window.customJS = {};
-      globalThis.app = { vault: { adapter: { read: (path) => host.read(path) } } };
-      const loader = bootLoader(host.read(`${SYSTEM}/ComponentLoader.js`));
-      const ServiceRegistry = await loader.load(`${SYSTEM}/ServiceRegistry.js`, "ServiceRegistry");
-      const DependencyContainer = await loader.load(`${SYSTEM}/DependencyContainer.js`, "DependencyContainer");
-      const container = new DependencyContainer(loader, null, new ServiceRegistry());
-      await container.bootstrapFor(["taskFieldRulesClass"], REGISTRY_PATHS, {});
+      const REGISTRY_PATHS = ["_app/CustomJS/src/system/shared.registry.js", "_app/CustomJS/src/domain/task/task.registry.js"];
+      const app = { vault: { adapter: { read: (path) => host.read(path) } } };
+      const container = await bootHelpyContainer(app, { names: ["taskFieldRulesClass"], registryPaths: REGISTRY_PATHS, ports: {}, loggerUtils: null });
       const rules = container.get("taskFieldRulesClass");
       // A task meta crosses as JSON, so a missing field stays missing.
       return { importance: async (meta) => rules.importance(JSON.parse(meta)) };

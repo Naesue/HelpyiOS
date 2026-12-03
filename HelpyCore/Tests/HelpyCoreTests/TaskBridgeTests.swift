@@ -12,11 +12,48 @@ final class TaskBridgeTests: XCTestCase {
         try String(contentsOf: root.appendingPathComponent(path), encoding: .utf8)
     }
 
-    func testTheBridgeAsksHelpysContainerForItsServicesFromItsRegistries() throws {
+    /// Noon on that day of December 2026, on the device's clock.
+    func noon(_ day: Int) -> Date {
+        Calendar(identifier: .gregorian).date(from: DateComponents(year: 2026, month: 12, day: day, hour: 12))!
+    }
+
+    func testTheBridgeAsksHelpysContainerForItsTwoServicesOnly() throws {
         let (vault, _) = try Fixtures.taskBridgeVault([path: Self.task])
         let context = try TaskBridge(files: vault.files, cache: vault.cache).runtime.context
-        XCTAssertEqual(context.evaluateScript("bootstrapped.names")?.toArray() as? [String], Fixtures.taskBridgeNames)
+        XCTAssertEqual(context.evaluateScript("bootstrapped.names")?.toArray() as? [String], ["taskChronoActions", "sidecarIndex"])
         XCTAssertEqual(context.evaluateScript("bootstrapped.registryPaths")?.toArray() as? [String], Fixtures.taskRegistryPaths)
+    }
+
+    func testEveryServiceARegistryExposesIsOnWindowCustomJS() throws {
+        let (vault, _) = try Fixtures.taskBridgeVault([path: Self.task])
+        let context = try TaskBridge(files: vault.files, cache: vault.cache).runtime.context
+        let names = context.evaluateScript("Object.getOwnPropertyNames(window.customJS).sort()")?.toArray() as? [String]
+        XCTAssertEqual(names, ["dateArithmetic", "taskChronoActions"])
+    }
+
+    func testTodaysDayIsReadAsHelpyPublishedIt() throws {
+        let (vault, _) = try Fixtures.taskBridgeVault([:])
+        XCTAssertEqual(try vault.day(on: noon(3)).today, "2026-12-03")
+    }
+
+    func testAfterMidnightHelpysRefreshAloneRepublishesTheDay() throws {
+        let (vault, root) = try Fixtures.taskBridgeVault([path: Self.task])
+        XCTAssertEqual(try vault.day(on: noon(4)).today, "2026-12-04")
+        XCTAssertEqual(try onDisk(root), Self.task)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: vault.cache.url.path), "the parses are kept for the next boot")
+    }
+
+    func testARefreshThatPublishesAnotherDateFailsLoud() throws {
+        let (vault, _) = try Fixtures.taskBridgeVault([:])
+        XCTAssertThrowsError(try vault.day(on: noon(5))) {
+            XCTAssertEqual($0 as? HelpyError, .dayNotToday(published: "2026-12-04", device: "2026-12-05"))
+        }
+    }
+
+    func testAFailedRefreshAfterMidnightReachesTheTile() throws {
+        let desktop = Fixtures.sidecarRegistry(className: "DesktopSidecarIndex")
+        let (vault, _) = try Fixtures.taskBridgeVault([Fixtures.sidecarRegistryPath: desktop])
+        XCTAssertThrowsError(try vault.day(on: noon(4))) { XCTAssertEqual($0 as? HelpyError, .indexNotRewritten) }
     }
 
     func testAStartRunsHelpysActionAndHelpyRepublishesTheDay() throws {

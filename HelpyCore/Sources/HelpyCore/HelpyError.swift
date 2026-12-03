@@ -10,7 +10,8 @@ public enum HelpyError: LocalizedError, Equatable {
     case dayNotPublished
     case dayRowMissing(String)
     case chronoNotComputed(String)
-    case dayNotToday
+    /// Helpy's refresh published another date than the device's.
+    case dayNotToday(published: String, device: String)
     case importanceOutsidePalette(name: String, level: Int)
     case eventColourUnreadable(name: String, value: String?)
     case indexDateUnreadable(field: String, value: String)
@@ -46,7 +47,8 @@ public enum HelpyError: LocalizedError, Equatable {
         case .dayNotPublished: return "Helpy n’a pas encore publié la journée : ouvre Obsidian sur l’iPhone."
         case .dayRowMissing(let path): return "La journée de Helpy cite \(path), absent de tasks-index.json."
         case .chronoNotComputed(let name): return "Helpy n’a pas encore compté le chrono de « \(name) » : ouvre Obsidian sur l’iPhone."
-        case .dayNotToday: return "La journée n’est pas à jour : ouvre Obsidian sur l’iPhone."
+        case .dayNotToday(let published, let device):
+            return "Helpy a republié la journée du \(published) au lieu de celle du \(device)."
         case .importanceOutsidePalette(let name, let level): return "« \(name) » a l’importance \(level), hors de la palette de Helpy (0 à 4)."
         case .eventColourUnreadable(let name, let value):
             return "L’évènement « \(name) » n’a pas de couleur d’agenda lisible (_calendarColor : \(value ?? "absent"))."
@@ -65,7 +67,7 @@ public enum HelpyError: LocalizedError, Equatable {
         case .unsupportedHabitsBlock(let line): return "Bloc habits: non pris en charge : « \(line) »."
         case .nonNumericHabit(let name): return "La valeur de « \(name) » n’est pas un nombre."
         case .frontmatterShapeUnknown(let path, let key):
-            return "\(path) : « \(key) » est une liste, une table ou un texte sur plusieurs lignes, l’iPhone ne la modifie pas."
+            return "\(path) : « \(key) » n’est ni une valeur sur une ligne ni une liste de textes un par ligne, l’iPhone ne le modifie pas."
         case .frontmatterUnreadable(let path, let detail): return "Propriétés YAML illisibles dans \(path) : \(detail)"
         case .obsidianMemberMissing(let name): return "Le code de Helpy demande « \(name) » à Obsidian, et l’iPhone ne le fournit pas."
         case .linkAmbiguous(let name, let paths): return "Le lien « \(name) » désigne plusieurs notes : \(paths.joined(separator: ", "))."

@@ -2,13 +2,16 @@ import Foundation
 import JavaScriptCore
 
 /// One of Helpy's composition roots (`HabitBridge`, `TaskBridge`) booted in a `JSContext`: the
-/// bridge's async boot function runs once, and what it resolves to answers every call.
+/// bridge's async boot function runs once, over the boot they share (`HelpyContainer`), and what
+/// it resolves to answers every call.
 struct HelpyRuntime {
     let context: JSContext
     /// What the bridge's boot resolved to.
     let root: JSValue
 
     init(bridge: String, arguments: [Any], in context: JSContext) throws {
+        _ = context.evaluateScript(HelpyContainer.source)
+        try Self.rethrowException(in: context)
         let boot = context.evaluateScript(bridge)
         root = try Self.settle(boot?.call(withArguments: arguments), in: context)
         self.context = context

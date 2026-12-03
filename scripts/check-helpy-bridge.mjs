@@ -3,8 +3,9 @@
 // iPhone runs them in JavaScriptCore. It catches the breaks the Swift tests cannot see,
 // since they use stand-in modules: a renamed registry entry, a new dependency the iPhone
 // does not provide, a changed adapter port, a service Helpy reaches through
-// window.customJS without declaring it. HabitBridge and TaskFieldBridge run as is; TaskBridge runs over
-// ObsidianApp's shim in a bare context (no console, timers or crypto, like JavaScriptCore).
+// window.customJS without declaring it. Each bridge boots over the boot they share
+// (HelpyContainer); HabitBridge and TaskFieldBridge run as is, TaskBridge over ObsidianApp's
+// shim in a bare context (no console, timers or crypto, like JavaScriptCore).
 // It also compiles the SCSS that Widget/Palette.swift mirrors and names every colour that
 // drifted.
 //
@@ -32,8 +33,11 @@ function marked(file, marker) {
   const swift = readFileSync(join(repo, "HelpyCore/Sources/HelpyCore", file), "utf8");
   return swift.match(new RegExp(`// ${marker}_START\\n([\\s\\S]*?)\\n\\s*// ${marker}_END`))[1];
 }
-const bootHabitAction = new Function(`return ${marked("HabitBridge.swift", "BRIDGE")}`)();
-const bootTaskFieldRules = new Function(`return ${marked("TaskFieldBridge.swift", "BRIDGE")}`)();
+const helpyContainer = marked("HelpyContainer.swift", "CONTAINER");
+/// A bridge for this realm, over the shared boot as HelpyRuntime evaluates it first.
+const bridgeOver = (file) => new Function(`${helpyContainer}\nreturn ${marked(file, "BRIDGE")}`)();
+const bootHabitAction = bridgeOver("HabitBridge.swift");
+const bootTaskFieldRules = bridgeOver("TaskFieldBridge.swift");
 const obsidianApp = marked("ObsidianApp.swift", "OBSIDIAN");
 const taskBridge = marked("TaskBridge.swift", "BRIDGE");
 
@@ -84,6 +88,7 @@ class MemoryVault {
   written = new Map();
   folders = new Set();
   readPaths = new Set();
+  frontmatterChanges = [];
   mtime = RealDate.now();
   /// TaskBridge's `platform`: Swift's `UUID()` and unified log.
   platform = {
@@ -169,15 +174,17 @@ class MemoryVault {
   }
 
   /// Records each changed key in the note, only of a kind FrontmatterChange.edit turns into an
-  /// edit. How Frontmatter.swift writes the line, and which lines it refuses, is FrontmatterTests'.
+  /// edit, and keeps every change in `frontmatterChanges`. How Frontmatter.swift writes the
+  /// lines, and which lines it refuses, is FrontmatterTests'.
   setFrontmatter(path, changes) {
     const text = this.read(path);
     const fields = fieldsOf(text);
-    for (const { key, kind, text: value } of JSON.parse(changes)) {
-      if (kind === "remove") delete fields[key];
+    for (const change of JSON.parse(changes)) {
+      this.frontmatterChanges.push({ path, ...change });
+      if (change.kind === "remove") delete fields[change.key];
       else {
-        assert.ok(Object.hasOwn(FRONTMATTER_VALUES, kind), `${path}: ${key} is a ${kind} value, which Frontmatter.swift does not write`);
-        fields[key] = FRONTMATTER_VALUES[kind](value);
+        assert.ok(Object.hasOwn(FRONTMATTER_VALUES, change.kind), `${path}: ${change.key} is a ${change.kind} value, which Frontmatter.swift does not write`);
+        fields[change.key] = FRONTMATTER_VALUES[change.kind](change);
       }
     }
     this.write(path, note(fields) + text.slice(text.indexOf("\n---", 4) + 5));
@@ -196,11 +203,12 @@ class MemoryVault {
   }
 }
 
-/// Boots TaskBridge as TaskBridge.init does: ObsidianApp's shim over the vault, then the
-/// bridge, in a context with none of Node's globals.
+/// Boots TaskBridge as TaskBridge.init does: ObsidianApp's shim over the vault, then the shared
+/// boot and the bridge, in a context with none of Node's globals.
 async function bootTasks(memory) {
   const context = vm.createContext({ Date });
   const shim = vm.runInContext(`(${obsidianApp})`, context)(memory);
+  vm.runInContext(helpyContainer, context);
   const bridge = await vm.runInContext(`(${taskBridge})`, context)(shim, memory.platform);
   return { context, shim, bridge };
 }
@@ -232,7 +240,15 @@ const jsyaml = (() => {
 const fieldsOf = (text) => jsyaml.load(text.slice(4, text.indexOf("\n---", 4)), { schema: jsyaml.CORE_SCHEMA });
 const note = (fields) => `---\n${Object.entries(fields).map(([key, value]) => `${key}: ${JSON.stringify(value)}`).join("\n")}\n---\n`;
 /// The value each kind of change FrontmatterChange (VaultHost.swift) writes sets; `other` it refuses.
-const FRONTMATTER_VALUES = { text: (value) => value, literal: (value) => JSON.parse(value), null: () => null };
+const FRONTMATTER_VALUES = {
+  text: ({ text }) => text,
+  literal: ({ text }) => JSON.parse(text),
+  null: () => null,
+  list: ({ key, items }) => {
+    assert.ok(Array.isArray(items) && items.every((item) => typeof item === "string"), `${key}: ${JSON.stringify(items)} is not a list of texts`);
+    return items;
+  },
+};
 const localDate = (date) => [date.getFullYear(), date.getMonth() + 1, date.getDate()].map((part) => String(part).padStart(2, "0")).join("-");
 /// The lists of `day` that name the path.
 const listsHolding = (day, path) => Object.keys(day).filter((list) => day[list].some((item) => (item.path ?? item) === path));
@@ -413,6 +429,40 @@ const cases = {
     assert.ok(status === "done" && completedDate, `status ${status}, completedDate ${completedDate}`);
     assert.deepEqual(listsHolding(after, day.herTask), []);
   },
+  "a done on her running weekly task rolls it to next week, never done": async () => {
+    const day = dayVault();
+    const weekly = `${parentOf(day.herTask)}/weekly-task.md`;
+    const today = localDate(morning);
+    day.memory.add(weekly, note({
+      type: "task", name: "Lessive", status: "todo", importance: 4, scheduled: today,
+      recurrence: "FREQ=WEEKLY;BYDAY=WE", recurrence_anchor: "scheduled", complete_instances: "2026-11-25",
+    }));
+    frozenNow = morning;
+    await tap(day.memory, "start", weekly);
+    frozenNow = new RealDate(morning.getTime() + 25 * 60_000);
+    const after = await tap(day.memory, "complete", weekly);
+    const { status, scheduled, complete_instances: instances } = day.fields(weekly);
+    assert.equal(status, "todo");
+    assert.equal(scheduled, localDate(new RealDate(morning.getFullYear(), morning.getMonth(), morning.getDate() + 7)));
+    assert.deepEqual(instances, ["2026-11-25", today]);
+    const done = day.memory.frontmatterChanges.filter((change) => change.path === weekly && change.key === "status" && change.text === "done");
+    assert.deepEqual(done, [], "status went done");
+    const entries = day.timeEntries();
+    assert.ok(entries.length === 1 && entries[0].end, `its chrono: ${JSON.stringify(entries)}`);
+    assert.deepEqual(listsHolding(after, weekly), []);
+  },
+  "a refresh alone republishes her day after midnight": async () => {
+    const day = dayVault();
+    const publishedToday = () => JSON.parse(day.memory.read(INDEX)).today;
+    const yesterday = new RealDate(morning.getTime() - 24 * 60 * 60_000);
+    frozenNow = yesterday;
+    await tap(day.memory);
+    assert.equal(publishedToday(), localDate(yesterday));
+    frozenNow = morning;
+    const after = await tap(day.memory);
+    assert.equal(publishedToday(), localDate(morning));
+    assert.ok(listsHolding(after, day.herTask).includes("next"), `her task: ${listsHolding(after, day.herTask)}`);
+  },
   "an agent task is never in her day, even with its chrono running": async () => {
     const day = dayVault();
     frozenNow = morning;
@@ -432,11 +482,13 @@ const cases = {
     for (const path of day.memory.readPaths) {
       if (!path.startsWith("_app/CustomJS/src/") || !path.endsWith(".js") || path.endsWith(".registry.js")) continue;
       const code = readFileSync(join(vault, path), "utf8").replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, "");
-      for (const [, name] of code.matchAll(/customJS\??\.(\w+)/g)) {
+      // `customJS.name`, or Formatting's `#service("name")` over `customJS?.[name]`.
+      for (const [, member, service] of code.matchAll(/customJS\??\.(\w+)|#service\("(\w+)"\)/g)) {
+        const name = member ?? service;
         if (exposed.has(name) && !booted.has(name)) missing.add(`${name} (${path})`);
       }
     }
-    assert.ok(missing.size === 0, `TaskBridge's REACHED_UNDECLARED lacks: ${[...missing].join(", ")}`);
+    assert.ok(missing.size === 0, `Helpy's registries do not plan, for TaskBridge's two services: ${[...missing].join(", ")}`);
   },
   "Palette.swift matches Helpy's SCSS": async () => {
     const swift = swiftPalette(readFileSync(join(repo, "Widget/Palette.swift"), "utf8"));

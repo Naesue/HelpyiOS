@@ -18,8 +18,8 @@ struct AgendaWidget: Widget {
 }
 
 /// Her day as Helpy last published it, redrawn every quarter hour until midnight so the now line
-/// moves without a reload. It asks for a new day each hour, for what Obsidian published since; a
-/// tap reloads at once.
+/// moves without a reload. It asks for a new day each hour, for what Obsidian published since, and
+/// at midnight; a tap reloads at once.
 struct AgendaTileProvider: TimelineProvider {
     func placeholder(in context: Context) -> AgendaEntry {
         AgendaEntry(date: Date(), state: .loaded(AgendaTile(refreshedAt: Date(), blocks: [], late: [], noHour: [])), notices: [])
@@ -30,9 +30,7 @@ struct AgendaTileProvider: TimelineProvider {
     }
 
     func getTimeline(in context: Context, completion: @escaping (Timeline<AgendaEntry>) -> Void) {
-        let first = Self.load(at: Date())
-        let entries = first.redrawn(every: 15 * 60, count: 24 * 4)
-        completion(Timeline(entries: entries, policy: .after(first.date.addingTimeInterval(60 * 60))))
+        completion(Self.load(at: Date()).timeline(redrawnEvery: 15 * 60, count: 24 * 4, reloadAfter: 60 * 60))
     }
 
     static func load(at now: Date) -> AgendaEntry {

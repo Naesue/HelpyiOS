@@ -83,17 +83,30 @@ final class ObsidianAppTests: XCTestCase {
         XCTAssertEqual(frontmatter.toString(), #"{"name":"Shim","status":"done","contexts":["[[Dev]]"],"completedDate":"2026-12-03"}"#)
     }
 
-    func testChangingAListFailsLoudAndLeavesTheNote() throws {
-        XCTAssertThrowsError(try boot().run(#"""
+    func testListsOfTextsAndDeletedKeysReachTheNote() throws {
+        _ = try boot().run(#"""
         async (app) => app.fileManager.processFrontMatter(app.vault.getAbstractFileByPath("Tâches/a.md"), (fm) => {
-          fm.status = "done";
           fm.contexts.push("[[Ops]]");
+          fm.complete_instances = ["2026-12-03"];
+          delete fm.name;
         })
-        """#)) {
-            let refusal = HelpyError.frontmatterShapeUnknown(path: "Tâches/a.md", key: "contexts")
-            XCTAssertEqual($0 as? HelpyError, .helpyCodeFailed(refusal.message))
+        """#)
+        XCTAssertEqual(try onDisk("Tâches/a.md"), "---\nstatus: todo\ncontexts:\n  - \"[[Dev]]\"\n  - \"[[Ops]]\"\ncomplete_instances:\n  - 2026-12-03\n---\nBody\n")
+    }
+
+    func testAMapANestedListOrAListOfNumbersFailsLoudAndLeavesTheNote() throws {
+        for value in [#"{ at: "9h" }"#, #"[["9h"]]"#, "[9]"] {
+            XCTAssertThrowsError(try boot().run(#"""
+            async (app) => app.fileManager.processFrontMatter(app.vault.getAbstractFileByPath("Tâches/a.md"), (fm) => {
+              fm.status = "done";
+              fm.reminder = \#(value);
+            })
+            """#), value) {
+                let refusal = HelpyError.frontmatterShapeUnknown(path: "Tâches/a.md", key: "reminder")
+                XCTAssertEqual($0 as? HelpyError, .helpyCodeFailed(refusal.message), value)
+            }
+            XCTAssertEqual(try onDisk("Tâches/a.md"), Self.task, value)
         }
-        XCTAssertEqual(try onDisk("Tâches/a.md"), Self.task)
     }
 
     func testALinkResolvesByNameOrPathTailWithoutCase() throws {

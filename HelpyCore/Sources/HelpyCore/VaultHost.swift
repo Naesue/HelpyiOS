@@ -54,7 +54,7 @@ struct VaultHost {
         { HabitHost.surfacing { try Self.json(files.markdownFiles()) } }
     }
 
-    /// Applies the shim's changed keys, `[{key, kind, text}]` as JSON, to the note's current text.
+    /// Applies the shim's changed keys, `[{key, kind, text, items}]` as JSON, to the note's current text.
     var setFrontmatter: @convention(block) (String, String) -> Void {
         { path, changes in _ = HabitHost.surfacing { try applyFrontmatter(changes, to: path) } }
     }
@@ -85,23 +85,26 @@ struct VaultHost {
     }
 }
 
-/// One key the shim's `processFrontMatter` changed. `other` is a new value that is not a
-/// one-line scalar (a list, a map), which `Frontmatter` cannot write.
+/// One key the shim's `processFrontMatter` changed. `list` is a list of texts; `other` is a new
+/// value that is neither a one-line scalar nor such a list (a map, a nested list, a list of
+/// numbers), which `Frontmatter` does not write.
 struct FrontmatterChange: Decodable {
     enum Kind: String, Decodable {
-        case text, literal, null, remove, other
+        case text, literal, null, list, remove, other
     }
 
     let key: String
     let kind: Kind
     let text: String?
+    let items: [String]?
 
     func edit(in path: String) throws -> Frontmatter.Edit {
-        switch (kind, text) {
-        case (.remove, _): return .remove(key)
-        case (.null, _): return .set(key, .null)
-        case (.text, let text?): return .set(key, .text(text))
-        case (.literal, let literal?): return .set(key, .literal(literal))
+        switch (kind, text, items) {
+        case (.remove, _, _): return .remove(key)
+        case (.null, _, _): return .set(key, .null)
+        case (.text, let text?, _): return .set(key, .text(text))
+        case (.literal, let literal?, _): return .set(key, .literal(literal))
+        case (.list, _, let items?): return .set(key, .list(items))
         default: throw HelpyError.frontmatterShapeUnknown(path: path, key: key)
         }
     }
