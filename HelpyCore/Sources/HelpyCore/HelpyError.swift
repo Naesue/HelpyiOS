@@ -7,6 +7,10 @@ public enum HelpyError: LocalizedError, Equatable {
     case vaultAccessDenied(String)
     case notHelpyVault(String)
     case unsupportedSidecarSchema(Int)
+    case dayNotPublished
+    case dayRowMissing(String)
+    case chronoNotComputed(String)
+    case indexDateUnreadable(field: String, value: String)
     /// An error from Helpy's own code (`HelpyRuntime`), carrying Helpy's message as is.
     case helpyCodeFailed(String)
     case helpyCodePending
@@ -31,6 +35,10 @@ public enum HelpyError: LocalizedError, Equatable {
         case .vaultAccessDenied(let path): return "Accès refusé au coffre (\(path)) : choisis à nouveau le dossier dans l’app."
         case .notHelpyVault(let path): return "Ce dossier n’est pas le coffre Helpy : \(path) introuvable."
         case .unsupportedSidecarSchema(let schema): return "tasks-index.json : schéma \(schema) inconnu (attendu 2)."
+        case .dayNotPublished: return "Helpy n’a pas encore publié la journée : ouvre Obsidian sur l’iPhone."
+        case .dayRowMissing(let path): return "La journée de Helpy cite \(path), absent de tasks-index.json."
+        case .chronoNotComputed(let name): return "Helpy n’a pas encore compté le chrono de « \(name) » : ouvre Obsidian sur l’iPhone."
+        case .indexDateUnreadable(let field, let value): return "tasks-index.json : date illisible dans \(field) : « \(value) »."
         case .helpyCodeFailed(let message): return message
         case .helpyCodePending: return "Le code de Helpy n’a pas répondu : sa promesse est restée en attente."
         case .missingProgress(let name): return "Helpy n’a pas compté « \(name) »."
