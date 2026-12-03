@@ -11,4 +11,8 @@ final class ObsidianLinkTests: XCTestCase {
     func testThePlusOpensHelpysNewTask() {
         XCTAssertEqual(ObsidianLink.newTask.url.absoluteString, "obsidian://helpy-add-task")
     }
+
+    func testTheAgendaTileOpensHelpysToday() {
+        XCTAssertEqual(ObsidianLink.today.url.absoluteString, "obsidian://helpy-open-today")
+    }
 }

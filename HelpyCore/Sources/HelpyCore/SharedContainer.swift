@@ -1,4 +1,5 @@
 import Foundation
+import os
 
 /// The app-group folder the app and its widget share: it holds the vault bookmark, the last
 /// habit and task tap failures, her pick on the small tile (`TaskPick`), and Helpy's parsed
@@ -100,7 +101,9 @@ public struct SharedContainer {
             try work()
             if FileManager.default.fileExists(atPath: failureURL.path) { try FileManager.default.removeItem(at: failureURL) }
         } catch {
-            try "« \(name) » : \(HelpyError.describe(error))".write(to: failureURL, atomically: true, encoding: .utf8)
+            let failure = "« \(name) » : \(HelpyError.describe(error))"
+            HelpyLog.taps.error("\(failure, privacy: .public)")
+            try failure.write(to: failureURL, atomically: true, encoding: .utf8)
         }
     }
 

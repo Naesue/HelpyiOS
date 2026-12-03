@@ -94,9 +94,10 @@ public struct LateTask: Equatable, Sendable {
 /// A task of the Today view's « Continuer »: scheduled before today, due today or later.
 public struct ContinuingTask: Equatable, Sendable {
     public let task: DayTask
-    /// Helpy's `dueCountdown` of its row (« pendant 3 jours », « dernier jour »), nil when Helpy
-    /// gives none.
-    public let dueCountdown: String?
+    /// Her row's DURING pill as Helpy words it: « 3 jours », « Dernier jour ».
+    public let duringLabel: String
+    /// That pill's `$pill-variants` tier, `formatDatePhrase`'s: `fresh`, `cool` or `frost`.
+    public let duringTier: String
 }
 
 extension HelpyDay {
@@ -145,7 +146,7 @@ struct DayRows {
 
     func continuing(_ item: DaySection.Continuing) throws -> ContinuingTask {
         let row = try indexRow(item.path, in: tasks)
-        return ContinuingTask(task: DayTask(row, importance: item.importance), dueCountdown: row.dueCountdown)
+        return ContinuingTask(task: DayTask(row, importance: item.importance), duringLabel: item.duringLabel, duringTier: item.duringTier)
     }
 
     /// A row a status patch appended has no chrono fields until the next full refresh.
@@ -176,12 +177,11 @@ struct TaskRow: Decodable, IndexRow {
     let path: String
     let name: String
     let status: String
-    let dueCountdown: String?
     let openStart: String?
     let closedTotalMs: Int?
 
     enum CodingKeys: String, CodingKey {
-        case path, name, status, dueCountdown
+        case path, name, status
         case openStart = "_openStart"
         case closedTotalMs = "_closedTotalMs"
     }
@@ -240,6 +240,8 @@ struct DaySection: Decodable {
     struct Continuing: Decodable {
         let path: String
         let importance: Int
+        let duringLabel: String
+        let duringTier: String
     }
 
     struct Next: Decodable {

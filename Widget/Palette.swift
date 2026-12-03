@@ -1,3 +1,4 @@
+import HelpyCore
 import SwiftUI
 import UIKit
 
@@ -64,12 +65,23 @@ enum Palette {
         }
     }
 
-    /// Helpy's « En retard » pill: `$pill-variants.overdue` (`settings/_colors-palette.scss`), painted
-    /// as `pill-look` paints it (`tools/_mixins.scss`): the light stop moved `soften` toward the deep
-    /// one, the gradient at `angle` degrees ending at `endAt`, in white ink.
-    enum OverduePill {
-        static let from = Color(hex: 0xDA8686)
-        static let to = Color(hex: 0xB67084)
+    /// Helpy's pills: a `$pill-variants` tier (`settings/_colors-palette.scss`), painted as `pill-look`
+    /// paints it (`tools/_mixins.scss`): the light stop moved `soften` toward the deep one, the
+    /// gradient at `angle` degrees ending at `endAt`, in white ink.
+    enum Pill {
+        struct Tone {
+            let from: Color
+            let to: Color
+        }
+
+        /// « En retard ».
+        static let overdue = Tone(from: Color(hex: 0xDA8686), to: Color(hex: 0xB67084))
+        /// A deadline 0 to 3 days away.
+        static let fresh = Tone(from: Color(hex: 0xA2B3AC), to: Color(hex: 0x63ADA9))
+        /// 4 to 7 days away.
+        static let cool = Tone(from: Color(hex: 0x83ABB4), to: Color(hex: 0x64919B))
+        /// 8 days or more.
+        static let frost = Tone(from: Color(hex: 0xB6BFD1), to: Color(hex: 0xB0A9C8))
         /// `$pill-tone-soften`
         static let soften = 0.5
         /// `$tone-angle`
@@ -78,6 +90,13 @@ enum Palette {
         static let endAt = 0.91
         /// `$tone-ink`
         static let ink = Color(hex: 0xFFFFFF)
+
+        /// The tone of a tier Helpy names in her day; one the app does not mirror fails loud.
+        static func tone(named tier: String) throws -> Tone {
+            let tones = ["overdue": overdue, "fresh": fresh, "cool": cool, "frost": frost]
+            guard let tone = tones[tier] else { throw HelpyError.pillTierUnknown(tier) }
+            return tone
+        }
     }
 }
 

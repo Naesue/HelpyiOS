@@ -305,12 +305,12 @@ const PALETTE_SOURCES = {
   "Palette.nowLine": ["colors-semantic", "$helpy-rose"],
   "Palette.done": ["colors-semantic", "$helpy-teal"],
   "Palette.onDone": ["tokens-figma.generated", "$neutrals-light-100"],
-  "Palette.OverduePill.from": ["colors-palette", "map.get($pill-variants, overdue, from)"],
-  "Palette.OverduePill.to": ["colors-palette", "map.get($pill-variants, overdue, to)"],
-  "Palette.OverduePill.soften": ["colors-palette", "$pill-tone-soften"],
-  "Palette.OverduePill.angle": ["colors-palette", "$tone-angle"],
-  "Palette.OverduePill.endAt": ["colors-palette", "$tone-end-at"],
-  "Palette.OverduePill.ink": ["colors-palette", "$tone-ink"],
+  ...Object.fromEntries(["overdue", "fresh", "cool", "frost"].map((tier) =>
+    [`Palette.Pill.${tier}`, ["colors-palette", `map.get($pill-variants, ${tier}, from) map.get($pill-variants, ${tier}, to)`]])),
+  "Palette.Pill.soften": ["colors-palette", "$pill-tone-soften"],
+  "Palette.Pill.angle": ["colors-palette", "$tone-angle"],
+  "Palette.Pill.endAt": ["colors-palette", "$tone-end-at"],
+  "Palette.Pill.ink": ["colors-palette", "$tone-ink"],
 };
 // Palette.swift's own colours, which copy nothing from Helpy.
 const PALETTE_OWN = ["Palette.background", "Palette.failure"];

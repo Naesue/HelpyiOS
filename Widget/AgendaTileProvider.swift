@@ -9,6 +9,7 @@ struct AgendaWidget: Widget {
         StaticConfiguration(kind: Self.kind, provider: AgendaTileProvider()) { entry in
             AgendaTileView(entry: entry)
                 .containerBackground(Palette.paper, for: .widget)
+                .widgetURL(ObsidianLink.today.url)
         }
         .configurationDisplayName("Agenda du jour")
         .description("Ta journée, tes tâches en retard, celles de la journée et celles à continuer.")
@@ -58,7 +59,9 @@ extension AgendaTile {
             sections: [
                 .late(try day.late.map { AgendaRow(item: .task(try TileTask($0.task)), note: .daysLate($0.daysLate)) }),
                 .today(try day.noHour.map { AgendaRow(item: try AgendaItem($0), note: nil) }),
-                .continuing(try day.continuing.map { AgendaRow(item: .task(try TileTask($0.task)), note: $0.dueCountdown.map { .during(DuringLabel.of($0)) }) }),
+                .continuing(try day.continuing.map {
+                    AgendaRow(item: .task(try TileTask($0.task)), note: .during(label: $0.duringLabel, tone: try Palette.Pill.tone(named: $0.duringTier)))
+                }),
             ],
             running: Set(day.running))
     }
@@ -182,19 +185,8 @@ struct AgendaRow {
 enum RowNote {
     /// « 3 j » in « En retard ».
     case daysLate(Int)
-    /// Its deadline in « Continuer », as `DuringLabel` words it.
-    case during(String)
-}
-
-/// A « Continuer » task's deadline as her task row's « DURING » pill words Helpy's countdown
-/// (`useDatePillState`'s `duringLabel`): « pendant 3 jours » reads « 3 jours », « dernier jour »
-/// reads « Dernier jour ». The pill's colour is Helpy's `formatDatePhrase` tier, which the index
-/// does not publish, so the tile draws it in the muted ink.
-enum DuringLabel {
-    static func of(_ countdown: String) -> String {
-        let label = countdown.replacingOccurrences(of: #"^pendant\s+"#, with: "", options: [.regularExpression, .caseInsensitive])
-        return label.prefix(1).uppercased() + label.dropFirst()
-    }
+    /// Its deadline in « Continuer »: her row's DURING pill, as Helpy words and tints it.
+    case during(label: String, tone: Palette.Pill.Tone)
 }
 
 /// The colour Helpy paints an event with: its calendar's, synced into `_calendarColor`. Helpy

@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 import XCTest
 
 /// What the large tile works out from Helpy's day before drawing it: the window of its timeline,
@@ -85,10 +86,10 @@ final class AgendaTileTests: XCTestCase {
         XCTAssertEqual(ListFold(counts: [0, 0, 0], height: 300).hidden, 0)
     }
 
-    /// Her « Continuer » row words its deadline as her task row's « DURING » pill.
-    func testAContinuingTasksDeadlineReadsAsHerTaskRowsPill() {
-        XCTAssertEqual(DuringLabel.of("pendant 3 jours"), "3 jours")
-        XCTAssertEqual(DuringLabel.of("dernier jour"), "Dernier jour")
+    /// Her « Continuer » row's pill takes the tier Helpy names; one the app does not mirror fails loud.
+    func testAContinuingTasksPillTakesHelpysTier() throws {
+        XCTAssertEqual(UIColor(try Palette.Pill.tone(named: "cool").to), UIColor(Palette.Pill.cool.to))
+        XCTAssertThrowsError(try Palette.Pill.tone(named: "warm"))
     }
 
     func testAnEventShowsTheHoursItSpansNotItsDrawnBlock() {

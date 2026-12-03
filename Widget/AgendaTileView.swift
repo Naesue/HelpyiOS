@@ -20,7 +20,7 @@ struct AgendaTileView: View {
                     FailureText(text: entry.notices.joined(separator: " · ")).frame(height: 28).padding(.top, 6)
                 }
                 HStack(alignment: .top, spacing: 12) {
-                    AgendaTimeline(blocks: tile.blocks, window: TimelineWindow(now: entry.date))
+                    AgendaTimeline(blocks: tile.blocks, window: TimelineWindow(now: entry.date), running: tile.running)
                     AgendaList(sections: tile.sections, running: tile.running)
                 }
                 .padding(.top, 10)
@@ -71,12 +71,13 @@ private struct AgendaHeader: View {
 private struct AgendaTimeline: View {
     let blocks: [AgendaBlock]
     let window: TimelineWindow
+    let running: Set<String>
 
     var body: some View {
         VStack(spacing: 6) {
             let missed = MissedTasks(blocks: blocks, before: window)
             if !missed.shown.isEmpty { MissedTasksList(missed: missed) }
-            TimelineGrid(blocks: blocks, window: window)
+            TimelineGrid(blocks: blocks, window: window, running: running)
             if let later = LaterTasks(blocks: blocks, after: window) { LaterTasksCard(later: later) }
         }
         .animation(.taskDone, value: blocks.map(\.id))
@@ -88,6 +89,7 @@ private struct AgendaTimeline: View {
 private struct TimelineGrid: View {
     let blocks: [AgendaBlock]
     let window: TimelineWindow
+    let running: Set<String>
 
     var body: some View {
         GeometryReader { space in
@@ -96,7 +98,8 @@ private struct TimelineGrid: View {
                 ForEach(window.hours, id: \.self) { HourMark(hour: $0, scale: scale) }
                 ForEach(blocks, id: \.id) { block in
                     let frame = scale.frame(of: block)
-                    BlockCard(block: block, missed: block.missed(at: window.nowMinutes), hasEnded: block.end <= window.nowMinutes)
+                    BlockCard(block: block, missed: block.missed(at: window.nowMinutes), hasEnded: block.end <= window.nowMinutes,
+                              canStart: !running.contains(block.id))
                         .frame(width: frame.width, height: frame.height)
                         .offset(x: frame.minX, y: frame.minY)
                         .transition(.taskDone)
@@ -266,14 +269,15 @@ private struct NowLine: View {
     }
 }
 
-/// A timed task (ring and title) or event (title and hours), faded once it has ended. A task
-/// Helpy counts as missed is reddish instead, with its hour, and never fades. A short block shows
+/// A timed task (ring, title, and the triangle unless its chrono runs) or event (title and hours),
+/// faded once it has ended. A task Helpy counts as missed is reddish instead, with its hour, and never fades. A short block shows
 /// the top of its title, cut by the card. An event's hours are the ones it really spans, never its
 /// block, which Helpy stretches to 25 minutes.
 private struct BlockCard: View {
     let block: AgendaBlock
     let missed: MissedTask?
     let hasEnded: Bool
+    let canStart: Bool
 
     var body: some View {
         HStack(alignment: .top, spacing: 6) {
@@ -290,6 +294,7 @@ private struct BlockCard: View {
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
+                if canStart { StartButton(task: task).padding(.top, -4) }
             case .event(_, let name, _):
                 VStack(alignment: .leading, spacing: 0) {
                     Text(name).font(HelpyFont.bold.size(12.5)).foregroundStyle(PaperInk.title).lineLimit(1)
@@ -428,14 +433,15 @@ private struct AgendaListRow: View {
     }
 
     @ViewBuilder private var label: some View {
-        if case .during(let deadline)? = row.note {
-            VStack(alignment: .leading, spacing: 1) {
+        if case .during(let label, let tone)? = row.note {
+            VStack(alignment: .leading, spacing: 2) {
                 title(lines: 1)
-                HStack(spacing: 3) {
-                    Image(systemName: "deskclock.fill").font(.system(size: 9))
-                    Text(deadline).font(HelpyFont.bold.size(11)).monospacedDigit()
+                TonePill(tone: tone, height: 16) {
+                    HStack(spacing: 3) {
+                        Image(systemName: "deskclock.fill").font(.system(size: 8))
+                        Text(label).font(HelpyFont.bold.size(10.5)).monospacedDigit()
+                    }
                 }
-                .foregroundStyle(PaperInk.muted)
             }
         } else {
             title(lines: 2)

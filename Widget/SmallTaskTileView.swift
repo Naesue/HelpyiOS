@@ -315,7 +315,7 @@ private struct When: View {
 
     var body: some View {
         if let daysLate {
-            OverduePill(text: "En retard · \(daysLate) j")
+            TonePill(tone: Palette.Pill.overdue, height: 20) { Text("En retard · \(daysLate) j").font(HelpyFont.text.size(12.5)) }
         } else if let start {
             let minutes = Int((start.timeIntervalSince(now) / 60).rounded(.up))
             HStack(alignment: .firstTextBaseline, spacing: 5) {
@@ -334,25 +334,27 @@ private struct When: View {
     }
 }
 
-/// Helpy's `Pill size="sm" temperature="overdue"`, painted as its `pill-look` mixin paints it.
-struct OverduePill: View {
-    let text: String
+/// Helpy's `Pill` in a `$pill-variants` tier (`DatePill`'s « En retard », « Continuer »'s DURING
+/// pill), painted as its `pill-look` mixin paints it, white ink with its shadow.
+struct TonePill<Content: View>: View {
+    let tone: Palette.Pill.Tone
+    let height: CGFloat
+    @ViewBuilder let content: () -> Content
 
     var body: some View {
-        Text(text)
-            .font(HelpyFont.text.size(12.5)).foregroundStyle(Palette.OverduePill.ink)
+        content()
+            .foregroundStyle(Palette.Pill.ink)
             .shadow(color: .black.opacity(0.15), radius: 1, y: 1)
-            .padding(.horizontal, 8).frame(height: 20)
-            .background(Self.gradient, in: Capsule())
+            .padding(.horizontal, height * 0.4).frame(height: height)
+            .background(gradient, in: Capsule())
     }
 
     /// The light stop moved `soften` toward the deep one, at `angle` degrees, ending at `endAt`.
-    static var gradient: LinearGradient {
-        let pill = Palette.OverduePill.self
-        let radians = pill.angle * .pi / 180
+    private var gradient: LinearGradient {
+        let radians = Palette.Pill.angle * .pi / 180
         let (dx, dy) = (sin(radians) / 2, -cos(radians) / 2)
-        let light = Color(uiColor: UIColor(pill.from).mixed(with: UIColor(pill.to), by: pill.soften))
-        return LinearGradient(stops: [.init(color: light, location: 0), .init(color: pill.to, location: pill.endAt)],
+        let light = Color(uiColor: UIColor(tone.from).mixed(with: UIColor(tone.to), by: Palette.Pill.soften))
+        return LinearGradient(stops: [.init(color: light, location: 0), .init(color: tone.to, location: Palette.Pill.endAt)],
                               startPoint: UnitPoint(x: 0.5 - dx, y: 0.5 - dy), endPoint: UnitPoint(x: 0.5 + dx, y: 0.5 + dy))
     }
 }

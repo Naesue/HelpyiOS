@@ -58,7 +58,7 @@ enum Fixtures {
         "noHour": [["path": "Tâches/file.md", "kind": "task", "importance": 1], ["path": "Tâches/write.md", "kind": "task", "importance": 2]]
             as [[String: Any]],
         "late": [["path": "Tâches/late.md", "daysLate": 2, "importance": 4]] as [[String: Any]],
-        "continue": [["path": "Tâches/span.md", "importance": 3, "due": "2026-12-06"]] as [[String: Any]],
+        "continue": [["path": "Tâches/span.md", "importance": 3, "due": "2026-12-06", "duringLabel": "3 jours", "duringTier": "fresh"]] as [[String: Any]],
         "next": [
             ["path": "Tâches/file.md", "start": NSNull(), "daysLate": NSNull(), "importance": 1],
             ["path": "Tâches/late.md", "start": NSNull(), "daysLate": 2, "importance": 4],

@@ -31,7 +31,7 @@ final class TaskVaultTests: XCTestCase {
         ])
         XCTAssertEqual(day.noHour, [.task(file), .task(write)])
         XCTAssertEqual(day.late, [LateTask(task: late, daysLate: 2)])
-        XCTAssertEqual(day.continuing, [ContinuingTask(task: span, dueCountdown: "pendant 3 jours")])
+        XCTAssertEqual(day.continuing, [ContinuingTask(task: span, duringLabel: "3 jours", duringTier: "fresh")])
         XCTAssertEqual(day.running, ["Tâches/write.md", "Tâches/read.md"])
         XCTAssertEqual(day.enCours.map(\.task.path), ["Tâches/write.md", "Tâches/read.md", "Tâches/paint.md", "Tâches/wash.md"])
     }

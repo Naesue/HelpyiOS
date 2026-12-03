@@ -23,8 +23,12 @@ private struct Swatch: View {
                 Chip(colour: Palette.mutedInk)
                 Chip(colour: Palette.hairline)
                 Chip(colour: Palette.nowLine)
-                Chip(colour: Palette.OverduePill.from)
-                Chip(colour: Palette.OverduePill.to)
+            }
+            HStack(spacing: 6) {
+                TonePill(tone: Palette.Pill.overdue, height: 20) { Text("En retard").font(HelpyFont.bold.size(11)) }
+                TonePill(tone: Palette.Pill.fresh, height: 20) { Text("3 jours").font(HelpyFont.bold.size(11)) }
+                TonePill(tone: Palette.Pill.cool, height: 20) { Text("6 jours").font(HelpyFont.bold.size(11)) }
+                TonePill(tone: Palette.Pill.frost, height: 20) { Text("12 jours").font(HelpyFont.bold.size(11)) }
             }
         }
         .padding(16)

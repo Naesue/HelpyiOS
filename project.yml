@@ -1,7 +1,7 @@
 name: Helpy
 options:
   bundleIdPrefix: io.github.naesue
-  # iOS 18 for `OpenURLIntent`, which opens Obsidian from a tile without the Helpy app.
+  # Her phones run iOS 27; nothing older needs the app.
   deploymentTarget:
     iOS: "18.0"
 packages:

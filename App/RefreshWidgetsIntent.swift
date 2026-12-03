@@ -1,5 +1,6 @@
 import AppIntents
 import HelpyCore
+import os
 import WidgetKit
 
 /// « Actualiser les widgets »: every Helpy tile loads her day again, without opening the app. Her
@@ -10,6 +11,7 @@ struct RefreshWidgetsIntent: AppIntent {
     static let openAppWhenRun = false
 
     func perform() async throws -> some IntentResult {
+        HelpyLog.app.log("refresh the widgets")
         HelpyWidgetKind.reloadEvery { WidgetCenter.shared.reloadTimelines(ofKind: $0) }
         return .result()
     }

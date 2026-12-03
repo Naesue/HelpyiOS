@@ -1,7 +1,7 @@
 import Foundation
 
-/// A link from a tile to Obsidian, which the widget opens itself (`OpenURLIntent`), with no Helpy
-/// app in between.
+/// A link from a tile to Obsidian. The tile hands it to the system as a widget `Link` or
+/// `widgetURL`, which opens Obsidian with no Helpy app in between.
 public struct ObsidianLink: Equatable {
     public let url: URL
 
@@ -15,6 +15,9 @@ public struct ObsidianLink: Equatable {
 
     /// helpy-links' `obsidian://helpy-add-task`: Helpy's « new task for today ».
     public static let newTask = ObsidianLink(url: URL(string: "obsidian://helpy-add-task")!)
+
+    /// helpy-links' `obsidian://helpy-open-today`: Helpy's « Aujourd'hui ».
+    public static let today = ObsidianLink(url: URL(string: "obsidian://helpy-open-today")!)
 
     private init(url: URL) {
         self.url = url

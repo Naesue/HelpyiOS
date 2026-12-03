@@ -74,9 +74,9 @@ final class AgendaTileSnapshotTests: XCTestCase {
                        late: [row("Lessive", level: 4, .daysLate(1)), row("Trier devant lit", level: 3, .daysLate(1))],
                        today: [row("Ajouter custom icones sur iPad [yo](shortcuts://run-shortcut?name=MinuteurFlex&input=10)", level: 1),
                                row("Faire les courses", level: 2)],
-                       continuing: [row("Voiture fonctionnelle", level: 3, .during(DuringLabel.of("pendant 4 jours"))),
-                                    row("Trouver cadeaux", level: 3, .during(DuringLabel.of("pendant 12 jours"))),
-                                    row("Faire pour Noël jeux-vidéo", level: 3, .during(DuringLabel.of("pendant 16 jours")))])
+                       continuing: [row("Voiture fonctionnelle", level: 3, .during(label: "4 jours", tone: Palette.Pill.cool)),
+                                    row("Trouver cadeaux", level: 3, .during(label: "12 jours", tone: Palette.Pill.frost)),
+                                    row("Faire pour Noël jeux-vidéo", level: 3, .during(label: "16 jours", tone: Palette.Pill.frost))])
         try render("grand-agenda-vraie-journee", .loaded(tile), at: noon)
     }
 
@@ -88,8 +88,8 @@ final class AgendaTileSnapshotTests: XCTestCase {
                                 block(task("Arroser les plantes", level: 1), 17 * 60 + 30, 18 * 60 + 15, lateAt: 17 * 60 + 30),
                                 block(event("Dîner chez Léa"), 19 * 60 + 30, 21 * 60)],
                        late: [row("Payer le loyer", level: 4, .daysLate(3)), row("Prendre rendez-vous chez l’ophtalmo", level: 2, .daysLate(2))],
-                       continuing: [row("Voiture fonctionnelle", level: 3, .during(DuringLabel.of("pendant 4 jours"))),
-                                    row("Trouver cadeaux", level: 3, .during(DuringLabel.of("dernier jour")))],
+                       continuing: [row("Voiture fonctionnelle", level: 3, .during(label: "4 jours", tone: Palette.Pill.cool)),
+                                    row("Trouver cadeaux", level: 3, .during(label: "Dernier jour", tone: Palette.Pill.fresh))],
                        running: ["Tâches/Payer le loyer.md"])
         try render("grand-agenda-continuer-manquee", .loaded(tile))
     }

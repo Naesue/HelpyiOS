@@ -1,4 +1,5 @@
 import HelpyCore
+import os
 import SwiftUI
 import WidgetKit
 
@@ -60,7 +61,9 @@ struct DayEntry<Content>: TimelineEntry {
             let notices = [try container.lastTaskTapFailure(), SigningNotice.warning(at: now)].compactMap { $0 }
             return DayEntry(date: now, state: .loaded(content), notices: notices)
         } catch {
-            return DayEntry(date: now, state: .failed(HelpyError.describe(error)), notices: [])
+            let failure = HelpyError.describe(error)
+            HelpyLog.tiles.error("\(String(describing: Content.self), privacy: .public) failed: \(failure, privacy: .public)")
+            return DayEntry(date: now, state: .failed(failure), notices: [])
         }
     }
 

@@ -1,5 +1,6 @@
 import HelpyCore
 import Observation
+import os
 import SwiftUI
 import UniformTypeIdentifiers
 import WidgetKit
@@ -104,7 +105,9 @@ final class VaultScreenModel {
             failure = nil
             WidgetCenter.shared.reloadAllTimelines()
         } catch {
-            failure = HelpyError.describe(error)
+            let message = HelpyError.describe(error)
+            HelpyLog.app.error("\(message, privacy: .public)")
+            failure = message
         }
     }
 }

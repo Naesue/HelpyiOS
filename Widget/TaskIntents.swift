@@ -1,26 +1,30 @@
 import AppIntents
 import HelpyCore
+import os
 import SwiftUI
 import WidgetKit
 
-/// A task's title, or the « + »: the system opens the `obsidian://` link itself. A widget `Link`
-/// or `widgetURL` only reaches the widget's own app, which opened first and then Obsidian.
+/// A task's title, or the « + »: a widget `Link`, which the system opens itself. On her iPhone
+/// (iOS 27, 2026-12-03) a `Button(intent: OpenURLIntent(url))` here received the tap and opened
+/// nothing.
 struct ObsidianButton<Label: View>: View {
     let url: URL
     @ViewBuilder let label: () -> Label
 
     var body: some View {
-        Button(intent: OpenURLIntent(url)) { label() }.buttonStyle(.plain)
+        Link(destination: url) { label() }
     }
 }
 
 /// The task tiles' taps. Each runs inside the widget: Helpy's own action over the vault, then
 /// Helpy's refresh (`TaskVault`), and the tiles redraw from what Helpy published. A failure is
-/// kept for the tile's red banner, since an intent's own error never reaches the home screen.
+/// kept for the tile's red banner, since an intent's own error never reaches the home screen, and
+/// logged (`HelpyLog.taps`) for `scripts/phone-log.sh`.
 enum TaskTap {
     static let kinds = [SmallTaskWidget.kind, AgendaWidget.kind]
 
-    static func run(_ name: String, _ work: (TaskVault) throws -> Void) throws {
+    static func run(_ action: String, _ name: String, _ work: (TaskVault) throws -> Void) throws {
+        HelpyLog.taps.log("\(action, privacy: .public) « \(name, privacy: .public) »")
         let container = try SharedContainer.current()
         try container.recordTaskTap(of: name) { try container.withTaskVault(work) }
         reloadTiles()
@@ -47,7 +51,7 @@ struct StartTaskIntent: AppIntent {
     }
 
     func perform() async throws -> some IntentResult {
-        try TaskTap.run(taskName) { try $0.start(path) }
+        try TaskTap.run("start", taskName) { try $0.start(path) }
         return .result()
     }
 }
@@ -68,7 +72,7 @@ struct StopTaskIntent: AppIntent {
     }
 
     func perform() async throws -> some IntentResult {
-        try TaskTap.run(taskName) { try $0.stop(path) }
+        try TaskTap.run("stop", taskName) { try $0.stop(path) }
         return .result()
     }
 }
@@ -89,7 +93,7 @@ struct CompleteTaskIntent: AppIntent {
     }
 
     func perform() async throws -> some IntentResult {
-        try TaskTap.run(taskName) { try $0.complete(path) }
+        try TaskTap.run("done", taskName) { try $0.complete(path) }
         return .result()
     }
 }
@@ -99,7 +103,8 @@ struct CompleteTaskIntent: AppIntent {
 /// clears it. Each reads her day through `TaskVault.day(on:)`, so after midnight it works in the
 /// new day, never in yesterday's list.
 enum TaskPicking {
-    static func change(_ edit: (TaskPick, HelpyDay) -> TaskPick) throws {
+    static func change(_ action: String, _ edit: (TaskPick, HelpyDay) -> TaskPick) throws {
+        HelpyLog.taps.log("\(action, privacy: .public)")
         let container = try SharedContainer.current()
         defer { WidgetCenter.shared.reloadTimelines(ofKind: SmallTaskWidget.kind) }
         try container.withTaskVault { vault in
@@ -115,7 +120,7 @@ struct OpenPickerIntent: AppIntent {
     static let isDiscoverable = false
 
     func perform() async throws -> some IntentResult {
-        try TaskPicking.change { pick, _ in pick.listing(page: 0) }
+        try TaskPicking.change("open the list") { pick, _ in pick.listing(page: 0) }
         return .result()
     }
 }
@@ -127,7 +132,7 @@ struct NextPickerPageIntent: AppIntent {
     static let isDiscoverable = false
 
     func perform() async throws -> some IntentResult {
-        try TaskPicking.change { pick, day in
+        try TaskPicking.change("next page") { pick, day in
             guard let page = pick.page else { return pick }
             return pick.listing(page: PickerPage.after(page, count: day.next.count))
         }
@@ -141,7 +146,7 @@ struct ClosePickerIntent: AppIntent {
     static let isDiscoverable = false
 
     func perform() async throws -> some IntentResult {
-        try TaskPicking.change { pick, _ in pick.closingList }
+        try TaskPicking.change("close the list") { pick, _ in pick.closingList }
         return .result()
     }
 }
@@ -160,7 +165,7 @@ struct PickTaskIntent: AppIntent {
     }
 
     func perform() async throws -> some IntentResult {
-        try TaskPicking.change { pick, _ in pick.picking(path) }
+        try TaskPicking.change("pick") { pick, _ in pick.picking(path) }
         return .result()
     }
 }
