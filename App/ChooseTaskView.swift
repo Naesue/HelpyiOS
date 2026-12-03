@@ -159,7 +159,7 @@ private struct ChooseRow: View {
             }
             .padding(.vertical, 4).padding(.horizontal, 12)
             .frame(minHeight: 40)
-            .background(RowTint(colours: task.colours), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .background { RowTint(colours: task.colours).clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous)) }
             .padding(.leading, 24)
             .background(alignment: .leading) { SideTab(colour: task.colours.side) }
             .contentShape(Rectangle())
@@ -234,7 +234,7 @@ private struct BandStrip: View {
         }
         .padding(.leading, 12).padding(.trailing, 2)
         .frame(minHeight: 36)
-        .background(RowTint(colours: entry.task.colours), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .background { RowTint(colours: entry.task.colours).clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous)) }
         .padding(.leading, 24)
         .background(alignment: .leading) { SideTab(colour: entry.task.colours.side) }
     }
