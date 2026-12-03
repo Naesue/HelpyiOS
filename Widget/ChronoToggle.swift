@@ -6,7 +6,7 @@ import WidgetKit
 /// ▶ and ■ as one toggle, on while her chrono runs. The system flips a toggle the moment she
 /// touches it, its optimistic state, so `face` draws ■ at once on a ▶ (and ▶ on a ■), with
 /// whatever else it holds, before Helpy's action has run; the reload then draws what Helpy
-/// published. The tap then runs what the face shows (`ChronoTaskIntent`).
+/// published. The tap starts or stops as the face shows (`ChronoTaskIntent`).
 struct ChronoToggle<Face: View>: View {
     let task: TileTask
     let isRunning: Bool

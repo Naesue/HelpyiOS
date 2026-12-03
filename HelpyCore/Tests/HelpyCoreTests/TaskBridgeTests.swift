@@ -74,6 +74,16 @@ final class TaskBridgeTests: XCTestCase {
         XCTAssertTrue(try onDisk(root).contains("\nstatus: todo\n"))
     }
 
+    /// ■ on a chrono the day shows running stops it; ▶ on any other starts it.
+    func testTheChronoToggleStopsARunningTaskAndStartsAnyOther() throws {
+        let running = "Tâches/write.md"
+        let (vault, root) = try Fixtures.taskBridgeVault([path: Self.task, running: "---\ntype: task\nstatus: doing\n---\nBody\n"])
+        try vault.toggleChrono(running)
+        XCTAssertTrue(try String(contentsOf: root.appendingPathComponent(running), encoding: .utf8).contains("\nstatus: todo\n"))
+        try vault.toggleChrono(path)
+        XCTAssertTrue(try onDisk(root).contains("\nstatus: doing\n"))
+    }
+
     func testHelpysOwnErrorReachesTheTileAsItsMessage() throws {
         let (vault, _) = try Fixtures.taskBridgeVault([:])
         XCTAssertThrowsError(try vault.complete("Tâches/absente.md")) {

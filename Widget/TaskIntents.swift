@@ -31,17 +31,18 @@ enum TaskTap {
     }
 }
 
-/// ▶ and ■ (`ChronoToggle`). The system sets `value` to what the toggle shows once she has
-/// touched it: on runs Helpy's `start` (« en cours »), off its `stop`, and the task stays open. So
-/// a second tap before the tile redraws undoes the first, as its glyph says, instead of repeating
-/// it on a chrono already stopped.
-struct ChronoTaskIntent: SetValueIntent {
-    static let title: LocalizedStringResource = "Chrono d’une tâche"
+/// ▶ and ■ (`ChronoToggle`): Helpy's `stop` on a chrono the published day shows running, its
+/// `start` on any other (`TaskVault.toggleChrono`), so a second tap before the tile redraws undoes
+/// the first instead of repeating a stop. It reads the day at the tap because the toggle's own
+/// state never reaches an intent here: as a `SetValueIntent`, on her iPhone (iOS 27, 2026-12-03),
+/// every tap stopped at `Prepared value to Bool(nil)`, then `NeedsValue` and the system's error
+/// 2010, before `perform`.
+struct ChronoTaskIntent: AppIntent {
+    static let title: LocalizedStringResource = "Démarrer ou arrêter le chrono"
     static let isDiscoverable = false
 
     @Parameter(title: "Note") var path: String
     @Parameter(title: "Tâche") var taskName: String
-    @Parameter(title: "En cours") var value: Bool
 
     init() {}
 
@@ -51,11 +52,7 @@ struct ChronoTaskIntent: SetValueIntent {
     }
 
     func perform() async throws -> some IntentResult {
-        if value {
-            try TaskTap.run("start", taskName) { try $0.start(path) }
-        } else {
-            try TaskTap.run("stop", taskName) { try $0.stop(path) }
-        }
+        try TaskTap.run("start or stop", taskName) { try $0.toggleChrono(path) }
         return .result()
     }
 }
