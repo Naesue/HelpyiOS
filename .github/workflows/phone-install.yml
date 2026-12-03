@@ -4,7 +4,6 @@ name: phone-install
 # too little memory to build it; scripts/install-phone.sh downloads the binary.
 on:
   push:
-    branches: [main]
     paths:
       - tools/phone-install/**
       - .github/workflows/phone-install.yml
