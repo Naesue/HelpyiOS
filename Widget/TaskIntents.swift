@@ -151,21 +151,24 @@ struct ClosePickerIntent: AppIntent {
     }
 }
 
-/// A title of the list: that task becomes the tile's, and the list closes.
+/// A title of the list: the list closes on that task, and its chrono starts (Helpy's `start`).
 struct PickTaskIntent: AppIntent {
-    static let title: LocalizedStringResource = "Choisir cette tâche"
+    static let title: LocalizedStringResource = "Démarrer cette tâche"
     static let isDiscoverable = false
 
     @Parameter(title: "Note") var path: String
+    @Parameter(title: "Tâche") var taskName: String
 
     init() {}
 
-    init(path: String) {
+    init(path: String, taskName: String) {
         self.path = path
+        self.taskName = taskName
     }
 
     func perform() async throws -> some IntentResult {
         try TaskPicking.change("pick") { pick, _ in pick.picking(path) }
+        try TaskTap.run("start", taskName) { try $0.start(path) }
         return .result()
     }
 }

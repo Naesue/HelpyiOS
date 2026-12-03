@@ -278,12 +278,12 @@ private struct PickerTile: View {
     }
 }
 
-/// A task of the list: its title on its tint, one line.
+/// A task of the list: its title on its tint, one line. A touch starts it.
 private struct PickerRow: View {
     let task: TileTask
 
     var body: some View {
-        Button(intent: PickTaskIntent(path: task.path)) {
+        Button(intent: PickTaskIntent(path: task.path, taskName: task.name)) {
             Text(task.name)
                 .font(HelpyFont.bold.size(14)).foregroundStyle(TintInk.title)
                 .lineLimit(1).truncationMode(.tail)
@@ -293,7 +293,7 @@ private struct PickerRow: View {
                 .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("Choisir : \(task.name)")
+        .accessibilityLabel("Démarrer : \(task.name)")
     }
 }
 

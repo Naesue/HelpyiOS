@@ -1,4 +1,5 @@
 import AppIntents
+import HelpyCore
 import SwiftUI
 import WidgetKit
 
