@@ -159,8 +159,9 @@ private struct NowLine: View {
     }
 }
 
-/// A timed task (ring and title) or event (title and start), faded once it has ended. An event
-/// shows its start only: Helpy stretches a short block to 25 minutes, so its end would be wrong.
+/// A timed task (ring and title) or event (title and start), faded once it has ended. A short
+/// block shows the top of its title, cut by the card. An event shows its start only: Helpy
+/// stretches a short block to 25 minutes, so its end would be wrong.
 private struct BlockCard: View {
     let block: AgendaBlock
     let isPast: Bool
@@ -171,7 +172,8 @@ private struct BlockCard: View {
             case .task(let task):
                 RingButton(task: task, size: 15).padding(.top, 1)
                 Link(destination: task.link) {
-                    Text(task.name).font(HelpyFont.bold.size(12.5)).foregroundStyle(PaperInk.title).lineLimit(2)
+                    Text(task.name).font(HelpyFont.bold.size(12.5)).foregroundStyle(PaperInk.title)
+                        .lineLimit(2).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
             case .event(let name, _):
@@ -290,7 +292,8 @@ private struct AgendaListRow: View {
     }
 
     private var title: some View {
-        Text(row.item.name).font(HelpyFont.text.size(13.5)).foregroundStyle(PaperInk.title).lineLimit(2)
+        Text(row.item.name).font(HelpyFont.text.size(13.5)).foregroundStyle(PaperInk.title)
+            .lineLimit(2).multilineTextAlignment(.leading)
             .frame(maxWidth: .infinity, alignment: .leading)
     }
 
