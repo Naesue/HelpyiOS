@@ -5,8 +5,7 @@ import WidgetKit
 
 /// The small task tile of `maquette.html` (`#petit-en-cours`, `#petit-rien-en-cours`,
 /// `#petit-sans-heure`, `#petit-en-retard`): tinted by the task's importance, which stays light in
-/// dark mode as Helpy's task rows do, so its inks do not follow the theme. While she picks, it is
-/// the paper with a tinted row per task.
+/// dark mode as Helpy's task rows do, so its inks do not follow the theme.
 struct SmallTaskTileView: View {
     let entry: TaskTileEntry
 
@@ -16,7 +15,7 @@ struct SmallTaskTileView: View {
             FailureText(text: message)
         case .loaded(let tile):
             TileBody(tile: tile, date: entry.date, notice: entry.notices.isEmpty ? nil : entry.notices.joined(separator: " · "))
-                .padding(tile.margin)
+                .padding(16)
         }
     }
 
@@ -34,27 +33,6 @@ struct SmallTaskTileView: View {
     }
 }
 
-/// The base with a 38 % accent wash from the top left (CSS `linear-gradient(120deg, …, transparent 72%)`).
-struct Tint: View {
-    let colours: Palette.Importance
-
-    var body: some View {
-        colours.base.overlay(
-            LinearGradient(stops: [.init(color: colours.accent.opacity(0.38), location: 0), .init(color: colours.accent.opacity(0), location: 0.72)],
-                           startPoint: UnitPoint(x: -0.09, y: 0.16), endPoint: UnitPoint(x: 1.09, y: 0.84))
-        )
-    }
-}
-
-/// Inks on a tint, the same in both themes.
-enum TintInk {
-    static let title = Palette.titleInk
-    /// The light theme's muted ink, since the tint stays light.
-    static let muted = Color(uiColor: UIColor(Palette.mutedInk).resolvedColor(with: UITraitCollection(userInterfaceStyle: .light)))
-    static let soft = Color.white.opacity(0.7)
-    static let onButton = Color.white
-}
-
 private struct TileBody: View {
     let tile: SmallTile
     let date: Date
@@ -66,8 +44,6 @@ private struct TileBody: View {
             EnCoursTile(task: task, chrono: chrono, date: date, othersDoing: othersDoing, notice: notice)
         case .suggested(let task, let start, let daysLate):
             SuggestedTile(task: task, when: When(start: start, daysLate: daysLate, now: date), notice: notice)
-        case .picking(let page):
-            PickerTile(page: page)
         case .nothingToSuggest:
             VStack(spacing: 6) {
                 Text("Rien à proposer").font(HelpyFont.bold.size(15)).foregroundStyle(Palette.ink)
@@ -226,85 +202,21 @@ private struct SuggestedTile: View {
     }
 }
 
-/// « Choisir »: the tile lists Helpy's tasks to pick from. It is the tile's width and 44 pt tall,
-/// its lower half over the tile's bottom margin, so its label sits where « Autre tâche » did.
+/// « Choisir »: the Helpy app's list of Helpy's tasks (`AppLink.chooseTask`), where a tap starts
+/// one. It is the tile's width and 44 pt tall, its lower half over the tile's bottom margin, so its
+/// label sits where « Autre tâche » did.
 private struct ChooseButton: View {
     var body: some View {
-        Button(intent: OpenPickerIntent()) {
+        Link(destination: AppLink.chooseTask) {
             HStack(spacing: 4) {
                 Text("Choisir").font(HelpyFont.bold.size(13))
-                Image(systemName: "chevron.down").font(.system(size: 9, weight: .bold))
+                Image(systemName: "chevron.right").font(.system(size: 9, weight: .bold))
             }
             .foregroundStyle(TintInk.title)
             .frame(maxWidth: .infinity, minHeight: 44)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
         .padding(.bottom, -16)
-    }
-}
-
-/// The list « Choisir » opens: a page of `day.next` in Helpy's order, a tinted row per task, then
-/// ▼ for the next page and ✕ to go back. A title becomes the tile's task. The list shows no
-/// banner: the tile she comes back to shows it.
-private struct PickerTile: View {
-    let page: PickerPage
-
-    var body: some View {
-        VStack(spacing: 6) {
-            ForEach(page.tasks, id: \.path) { PickerRow(task: $0) }
-            Spacer(minLength: 0)
-            HStack(spacing: 6) {
-                if page.pageCount > 1 {
-                    Button(intent: NextPickerPageIntent()) {
-                        HStack(spacing: 6) {
-                            Image(systemName: "chevron.down").font(.system(size: 12, weight: .bold))
-                            Text("\(page.page + 1) / \(page.pageCount)").font(HelpyFont.text.size(12)).monospacedDigit()
-                        }
-                        .outlinedControl(Capsule())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("Tâches suivantes")
-                } else {
-                    Spacer(minLength: 0)
-                }
-                Button(intent: ClosePickerIntent()) {
-                    Image(systemName: "xmark").font(.system(size: 12, weight: .bold)).outlinedControl(Circle()).frame(width: 44)
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Fermer la liste")
-            }
-        }
-    }
-}
-
-/// A task of the list: its title on its tint, one line. A touch starts it.
-private struct PickerRow: View {
-    let task: TileTask
-
-    var body: some View {
-        Button(intent: PickTaskIntent(path: task.path, taskName: task.name)) {
-            Text(task.name)
-                .font(HelpyFont.bold.size(14)).foregroundStyle(TintInk.title)
-                .lineLimit(1).truncationMode(.tail)
-                .padding(.horizontal, 12)
-                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                .background(Tint(colours: task.colours))
-                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel("Démarrer : \(task.name)")
-    }
-}
-
-private extension View {
-    /// The Carnet outline of the agenda's « + », 34 pt tall, in a 44 pt touch area.
-    func outlinedControl<Outline: InsettableShape>(_ outline: Outline) -> some View {
-        foregroundStyle(PaperInk.title)
-            .frame(maxWidth: .infinity).frame(height: 34)
-            .overlay(outline.strokeBorder(PaperInk.title, lineWidth: 1.5))
-            .frame(height: 44)
-            .contentShape(Rectangle())
     }
 }
 
@@ -336,31 +248,6 @@ private struct When: View {
     }
 }
 
-/// Helpy's `Pill` in a `$pill-variants` tier (`DatePill`'s « En retard », « Continuer »'s DURING
-/// pill), painted as its `pill-look` mixin paints it, white ink with its shadow.
-struct TonePill<Content: View>: View {
-    let tone: Palette.Pill.Tone
-    let height: CGFloat
-    @ViewBuilder let content: () -> Content
-
-    var body: some View {
-        content()
-            .foregroundStyle(Palette.Pill.ink)
-            .shadow(color: .black.opacity(0.15), radius: 1, y: 1)
-            .padding(.horizontal, height * 0.4).frame(height: height)
-            .background(gradient, in: Capsule())
-    }
-
-    /// The light stop moved `soften` toward the deep one, at `angle` degrees, ending at `endAt`.
-    private var gradient: LinearGradient {
-        let radians = Palette.Pill.angle * .pi / 180
-        let (dx, dy) = (sin(radians) / 2, -cos(radians) / 2)
-        let light = Color(uiColor: UIColor(tone.from).mixed(with: UIColor(tone.to), by: Palette.Pill.soften))
-        return LinearGradient(stops: [.init(color: light, location: 0), .init(color: tone.to, location: Palette.Pill.endAt)],
-                              startPoint: UnitPoint(x: 0.5 - dx, y: 0.5 - dy), endPoint: UnitPoint(x: 0.5 + dx, y: 0.5 + dy))
-    }
-}
-
 /// « 40 min », « 1 h 05 », « 2 h ».
 enum DurationText {
     static func of(minutes: Int) -> String {
@@ -389,28 +276,7 @@ extension SmallTile {
     var task: TileTask? {
         switch self {
         case .enCours(let task, _, _), .suggested(let task, _, _): return task
-        case .picking, .nothingToSuggest: return nil
+        case .nothingToSuggest: return nil
         }
-    }
-
-    /// The tile's margin: the list's 44 pt rows take a little of it.
-    var margin: CGFloat {
-        if case .picking = self { return 12 }
-        return 16
-    }
-}
-
-extension UIColor {
-    /// This colour moved `weight` of the way toward `other`, channel by channel in sRGB.
-    func mixed(with other: UIColor, by weight: Double) -> UIColor {
-        let (from, to) = (channels, other.channels)
-        let blend = { (index: Int) in from[index] + (to[index] - from[index]) * weight }
-        return UIColor(red: blend(0), green: blend(1), blue: blend(2), alpha: blend(3))
-    }
-
-    private var channels: [CGFloat] {
-        var (red, green, blue, alpha): (CGFloat, CGFloat, CGFloat, CGFloat) = (0, 0, 0, 0)
-        getRed(&red, green: &green, blue: &blue, alpha: &alpha)
-        return [red, green, blue, alpha]
     }
 }

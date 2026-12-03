@@ -20,10 +20,11 @@ final class TaskVaultTests: XCTestCase {
     func testEveryListKeepsHelpysOrderAndEachTaskHelpysImportance() throws {
         let day = try readDay()
         XCTAssertEqual(day.next, [
-            NextTask(task: file, start: nil, daysLate: nil),
-            NextTask(task: late, start: nil, daysLate: 2),
-            NextTask(task: span, start: nil, daysLate: nil),
-            NextTask(task: call, start: 570, daysLate: nil),
+            NextTask(task: file, start: nil, daysLate: nil, section: .today, lateBlock: nil, pills: []),
+            NextTask(task: late, start: nil, daysLate: 2, section: .late, lateBlock: "2–3 jours", pills: []),
+            NextTask(task: span, start: nil, daysLate: nil, section: .continuing, lateBlock: nil,
+                     pills: [RowPill(icon: "deskclock.fill", label: "3 jours", tier: "fresh")]),
+            NextTask(task: call, start: 570, daysLate: nil, section: nil, lateBlock: nil, pills: [RowPill(icon: "calendar", label: "09h30", tier: "fresh")]),
         ])
         XCTAssertEqual(day.timeline, [
             TimelineBlock(item: .event(dentist), start: 540, end: 600, labelStart: 540, labelEnd: 600, column: 0, columnCount: 2, lateAt: nil),
@@ -97,8 +98,8 @@ final class TaskVaultTests: XCTestCase {
     /// 2026-12-03 on her iPhone: an index Helpy 4 wrote has no `duringLabel`, and the tile said only
     /// « keyNotFound ».
     func testADayFromAnOlderHelpyNamesTheVersionBeforeItsFields() {
-        XCTAssertThrowsError(try readDay(Fixtures.index(writerVersion: 4))) {
-            XCTAssertEqual($0 as? HelpyError, .dayWrittenByOlderHelpy(written: 4, needed: 5))
+        XCTAssertThrowsError(try readDay(Fixtures.index(writerVersion: 5))) {
+            XCTAssertEqual($0 as? HelpyError, .dayWrittenByOlderHelpy(written: 5, needed: 6))
         }
     }
 

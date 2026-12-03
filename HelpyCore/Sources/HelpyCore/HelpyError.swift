@@ -36,6 +36,8 @@ public enum HelpyError: LocalizedError, Equatable {
     case obsidianMemberMissing(String)
     case linkAmbiguous(name: String, paths: [String])
     case pillTierUnknown(String)
+    case symbolUnknown(String)
+    case faceUnreadable(path: String, detail: String)
     case signingProfileMissing
     case signingProfileUnreadable(String)
 
@@ -59,6 +61,8 @@ public enum HelpyError: LocalizedError, Equatable {
             return "Helpy a republié la journée du \(published) au lieu de celle du \(device)."
         case .importanceOutsidePalette(let name, let level): return "« \(name) » a l’importance \(level), hors de la palette de Helpy (0 à 4)."
         case .pillTierUnknown(let tier): return "Helpy colore une pastille « \(tier) », une teinte que l’app ne connaît pas : mets l’app à jour."
+        case .symbolUnknown(let name): return "Helpy dessine l’icône « \(name) », que cet iPhone ne connaît pas."
+        case .faceUnreadable(let path, let detail): return "Visage de Helpy illisible (\(path)) : \(detail)."
         case .eventColourUnreadable(let name, let value):
             return "L’évènement « \(name) » n’a pas de couleur d’agenda lisible (_calendarColor : \(value ?? "absent"))."
         case .indexDateUnreadable(let field, let value): return "tasks-index.json : date illisible dans \(field) : « \(value) »."

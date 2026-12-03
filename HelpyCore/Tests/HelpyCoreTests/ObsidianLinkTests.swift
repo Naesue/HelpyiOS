@@ -1,7 +1,7 @@
 import XCTest
 @testable import HelpyCore
 
-/// A tile opens these `obsidian://` links itself: a `helpy://` link would open the Helpy app first.
+/// A tile's links: an `obsidian://` one goes through the Helpy app to Obsidian, a `helpy://` one stays in the app.
 final class ObsidianLinkTests: XCTestCase {
     func testATaskLinkOpensItsModalByUUID() {
         let link = ObsidianLink.task(at: "o3.Contenu/Quotidien/Tâches/6c1504e3-225e.md")
@@ -14,5 +14,9 @@ final class ObsidianLinkTests: XCTestCase {
 
     func testTheAgendaTileOpensHelpysToday() {
         XCTAssertEqual(ObsidianLink.today.url.absoluteString, "obsidian://helpy-open-today")
+    }
+
+    func testChoisirOpensTheAppsList() {
+        XCTAssertEqual(AppLink.chooseTask.absoluteString, "helpy://choisir")
     }
 }

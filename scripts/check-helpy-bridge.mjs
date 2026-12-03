@@ -292,11 +292,12 @@ function exposedNames() {
 
 // Every value Widget/Palette.swift mirrors, by its Swift name: the Helpy module under
 // `.obsidian/sass/settings/` that declares it, and the Sass expression that reads it there.
-const IMPORTANCE_SLOTS = ["base", "accent", "face"];
+// Palette.swift's label for each `$importance-palette` key it mirrors.
+const IMPORTANCE_SLOTS = { base: "base", accent: "accent", face: "face", side: "side-b" };
 const PALETTE_SOURCES = {
   ...Object.fromEntries([0, 1, 2, 3, 4, 5].map((i) => [`Palette.tones[${i}]`, ["colors-palette", `map.get($habit-tones, ${i})`]])),
-  ...Object.fromEntries([0, 1, 2, 3, 4].flatMap((level) => IMPORTANCE_SLOTS.map((slot) =>
-    [`Palette.importance[${level}].${slot}`, ["colors-importance", `map.get($importance-palette, ${level}, ${slot})`]]))),
+  ...Object.fromEntries([0, 1, 2, 3, 4].flatMap((level) => Object.entries(IMPORTANCE_SLOTS).map(([label, slot]) =>
+    [`Palette.importance[${level}].${label}`, ["colors-importance", `map.get($importance-palette, ${level}, ${slot})`]]))),
   "Palette.paper": ["colors-semantic", "light-dark($helpy-paper-light, $helpy-paper-dark)"],
   "Palette.ink": ["colors-semantic", "light-dark($helpy-ink-light, $helpy-ink-dark)"],
   "Palette.titleInk": ["tokens-figma.generated", "$neutrals-grey-500"],
@@ -318,6 +319,12 @@ const PALETTE_SOURCES = {
   "Palette.Pill.angle": ["colors-palette", "$tone-angle"],
   "Palette.Pill.endAt": ["colors-palette", "$tone-end-at"],
   "Palette.Pill.ink": ["colors-palette", "$tone-ink"],
+  "Palette.Choose.bandPaint": ["colors-lavis", "$note-now-paint"],
+  "Palette.Choose.bandPale": ["colors-lavis", "$note-now-pale"],
+  // The light half is the AnuPpuccin theme's red, which Helpy keeps (`$helpy-error-dark`'s note).
+  "Palette.Choose.lateInk": ["colors-semantic", "light-dark(#a55095, $helpy-error-dark)"],
+  "Palette.Choose.rankBadge": ["tokens-figma.generated", "$neutrals-grey-300"],
+  "Palette.Choose.rankRule": ["tokens-figma.generated", "$neutrals-light-500"],
 };
 // Palette.swift's own colours, which copy nothing from Helpy.
 const PALETTE_OWN = ["Palette.background", "Palette.failure"];

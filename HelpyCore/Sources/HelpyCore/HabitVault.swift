@@ -59,7 +59,7 @@ struct Sidecar {
 
     /// The oldest Helpy whose `day` carries every field the tiles read: version 5 added
     /// « Continuer »'s `duringLabel` and `duringTier`.
-    static let dayWriterVersion = 5
+    static let dayWriterVersion = 6
 
     struct HabitSection: Decodable {
         struct Habits: Decodable {

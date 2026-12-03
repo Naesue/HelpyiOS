@@ -2,8 +2,7 @@ import Foundation
 import os
 
 /// The app-group folder the app and its widget share: it holds the vault bookmark, the last
-/// habit and task tap failures, her pick on the small tile (`TaskPick`), and Helpy's parsed
-/// frontmatter (`FrontmatterCache`).
+/// habit and task tap failures, and Helpy's parsed frontmatter (`FrontmatterCache`).
 ///
 /// iloader adds the team ID to the app's bundle ID, gives the widgets the same ID plus
 /// `.widgets`, and creates one group named `group.<app bundle ID>` for both.
@@ -27,7 +26,6 @@ public struct SharedContainer {
     var bookmarkURL: URL { url.appendingPathComponent("vault.bookmark") }
     var tapFailureURL: URL { url.appendingPathComponent("last-tap-failure.txt") }
     var taskTapFailureURL: URL { url.appendingPathComponent("last-task-tap-failure.txt") }
-    var taskPickURL: URL { url.appendingPathComponent("task-pick.json") }
 
     /// Remembers the folder the person picked, once it is known to be Helpy's vault.
     public func rememberVault(_ folder: URL) throws {
@@ -78,24 +76,6 @@ public struct SharedContainer {
         try text(at: taskTapFailureURL)
     }
 
-    /// Her pick on the small tile for `day`, as she left it. One from another day is forgotten,
-    /// and a picked task that left `day.next` dropped, both for good.
-    public func taskPick(for day: HelpyDay) throws -> TaskPick {
-        let stored = try text(at: taskPickURL).map { try JSONDecoder().decode(TaskPick.self, from: Data($0.utf8)) }
-        let pick = stored?.kept(on: day) ?? TaskPick(day)
-        if pick != stored { try save(pick) }
-        return pick
-    }
-
-    /// Keeps `change` of her pick for `day`.
-    public func changeTaskPick(for day: HelpyDay, _ change: (TaskPick) -> TaskPick) throws {
-        try save(change(try taskPick(for: day)))
-    }
-
-    private func save(_ pick: TaskPick) throws {
-        try JSONEncoder().encode(pick).write(to: taskPickURL, options: .atomic)
-    }
-
     private func record(_ name: String, into failureURL: URL, _ work: () throws -> Void) throws {
         do {
             try work()
@@ -116,44 +96,5 @@ public struct SharedContainer {
         guard folder.startAccessingSecurityScopedResource() else { throw HelpyError.vaultAccessDenied(folder.path) }
         defer { folder.stopAccessingSecurityScopedResource() }
         return try body(folder)
-    }
-}
-
-/// What she chose on the small tile, for one day: the task she picked in `day.next`, and the page
-/// of that list while she picks.
-public struct TaskPick: Codable, Equatable {
-    public let today: String
-    /// The task she picked, nil until she does: the tile then shows `day.next`'s first.
-    public let path: String?
-    /// The page of `day.next` the tile lists while she picks, nil when it shows a task.
-    public let page: Int?
-
-    /// The list open at `page`, her pick kept.
-    public func listing(page: Int) -> TaskPick {
-        TaskPick(today: today, path: path, page: page)
-    }
-
-    /// `path` picked, the list closed.
-    public func picking(_ path: String) -> TaskPick {
-        TaskPick(today: today, path: path, page: nil)
-    }
-
-    /// The list closed, her pick kept.
-    public var closingList: TaskPick {
-        TaskPick(today: today, path: path, page: nil)
-    }
-
-    /// This pick on `day`: a new one on another day, without a task that left `day.next`.
-    func kept(on day: HelpyDay) -> TaskPick {
-        guard today == day.today else { return TaskPick(day) }
-        guard let path, !day.next.contains(where: { $0.task.path == path }) else { return self }
-        return TaskPick(today: today, path: nil, page: page)
-    }
-}
-
-extension TaskPick {
-    /// Nothing picked on `day`, no list open.
-    public init(_ day: HelpyDay) {
-        self.init(today: day.today, path: nil, page: nil)
     }
 }

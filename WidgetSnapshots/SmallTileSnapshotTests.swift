@@ -4,8 +4,7 @@ import XCTest
 
 /// The small task tile in each state of `maquette.html`, to hold against `#petit-en-cours`,
 /// `#petit-rien-en-cours`, `#petit-sans-heure` and `#petit-en-retard`, plus the « +1 » of a second
-/// task « en cours », a task paused or never started, « Choisir » and its list, a tap failure and
-/// the red banner.
+/// task « en cours », a task paused or never started, a tap failure and the red banner.
 @MainActor
 final class SmallTileSnapshotTests: XCTestCase {
     /// 16:00, so the suggested task at 16:30 is « dans 30 min » as in the maquette. Today, since
@@ -20,13 +19,6 @@ final class SmallTileSnapshotTests: XCTestCase {
     func running(othersDoing: Int) -> SmallTile {
         .enCours(task("Repasser les chemises", level: 3), chrono: .open(openStart: Date().addingTimeInterval(-(72 * 60 + 18)), closedTotalMs: 28 * 60_000),
                  othersDoing: othersDoing)
-    }
-
-    /// Her list of 2026-12-03 as Helpy published it in `next`, names as published.
-    var herNext: [TileTask] {
-        [task("Lessive", level: 4), task("Trier devant lit", level: 3), task("Ranger autour lit", level: 3), task("Chercher colis", level: 2),
-         task("Ajouter custom icones sur iPad [yo](shortcuts://run-shortcut?name=MinuteurFlex&input=10)", level: 1),
-         task("Voiture fonctionnelle", level: 3), task("Trouver cadeaux", level: 3), task("Faire pour Noël jeux-vidéo", level: 3)]
     }
 
     /// A running tile is drawn at the real clock, the others at `now`.
@@ -66,20 +58,6 @@ final class SmallTileSnapshotTests: XCTestCase {
 
     func testNextLate() throws {
         try render("petit-en-retard", .loaded(.suggested(task("Payer le loyer", level: 4), start: nil, daysLate: 3)))
-    }
-
-    func testTheListsFirstPage() throws {
-        try render("petit-choisir-page-1", .loaded(.picking(PickerPage(herNext, page: 0))))
-    }
-
-    /// The third page of her eight: a long title ends in an ellipsis.
-    func testALaterPageOfTheList() throws {
-        try render("petit-choisir-page-3", .loaded(.picking(PickerPage(herNext, page: 2))))
-    }
-
-    /// A single task: no ▼, only ✕.
-    func testAListOfOne() throws {
-        try render("petit-choisir-seule", .loaded(.picking(PickerPage([task("Trier devant lit", level: 0)], page: 0))))
     }
 
     func testATapFailureKeepsTheButtons() throws {

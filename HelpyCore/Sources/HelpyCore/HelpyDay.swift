@@ -84,6 +84,27 @@ public struct NextTask: Equatable, Sendable {
     public let start: Int?
     /// Nil when it is not late.
     public let daysLate: Int?
+    /// The Today view's section its root sits in, nil for one the view does not show.
+    public let section: TodaySection?
+    /// In « En retard », the label of its root's lateness block (« hier », « 2–3 jours »).
+    public let lateBlock: String?
+    /// The date pills her row shows in the Today view, in Helpy's order.
+    public let pills: [RowPill]
+}
+
+/// A section of the Today view.
+public enum TodaySection: String, Decodable, Sendable {
+    case late, today
+    case continuing = "continue"
+}
+
+/// A pill of her task row as Helpy draws it.
+public struct RowPill: Equatable, Decodable, Sendable {
+    /// The SF Symbol the pill draws.
+    public let icon: String
+    public let label: String
+    /// Its `$pill-variants` tier.
+    public let tier: String
 }
 
 public struct LateTask: Equatable, Sendable {
@@ -108,7 +129,10 @@ extension HelpyDay {
         refreshedAt = try IndexDate.parse(payload.refreshedAt, field: "refreshedAt")
         running = day.running
         enCours = try day.enCours.map { try rows.enCours($0) }
-        next = try day.next.map { NextTask(task: try rows.task($0.path, importance: $0.importance), start: $0.start, daysLate: $0.daysLate) }
+        next = try day.next.map {
+            NextTask(task: try rows.task($0.path, importance: $0.importance), start: $0.start, daysLate: $0.daysLate, section: $0.section,
+                     lateBlock: $0.lateBlock, pills: $0.pills)
+        }
         timeline = try day.timeline.map {
             TimelineBlock(item: try rows.item($0.kind, $0.path, importance: $0.importance), start: $0.start, end: $0.end, labelStart: $0.labelStart,
                           labelEnd: $0.labelEnd, column: $0.col, columnCount: $0.n, lateAt: $0.lateAt)
@@ -249,6 +273,9 @@ struct DaySection: Decodable {
         let start: Int?
         let daysLate: Int?
         let importance: Int
+        let section: TodaySection?
+        let lateBlock: String?
+        let pills: [RowPill]
     }
 
     struct EnCours: Decodable {

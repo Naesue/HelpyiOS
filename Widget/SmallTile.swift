@@ -18,10 +18,10 @@ struct DayEntry<Content>: TimelineEntry {
     /// The last task tap's failure and the signature's expiry warning.
     let notices: [String]
 
-    static func load(at now: Date, _ draw: (TaskVault, SharedContainer) throws -> Content) -> DayEntry {
+    static func load(at now: Date, _ draw: (TaskVault) throws -> Content) -> DayEntry {
         do {
             let container = try SharedContainer.current()
-            let content = try container.withTaskVault { try draw($0, container) }
+            let content = try container.withTaskVault(draw)
             let notices = [try container.lastTaskTapFailure(), SigningNotice.warning(at: now)].compactMap { $0 }
             HelpyLog.tiles.log("\(String(describing: Content.self), privacy: .public) loaded")
             return DayEntry(date: now, state: .loaded(content), notices: notices)
@@ -62,62 +62,27 @@ struct TileTask {
     var link: URL { ObsidianLink.task(at: path).url }
 }
 
-/// What the small tile shows: the « en cours » band's first task, else the task she picked in
-/// Helpy's list (`day.next`'s first until she picks), or that list while she picks.
+/// What the small tile shows: the « en cours » band's first task, else Helpy's next one
+/// (`day.next`'s first). « Choisir » opens the app's list (`AppLink.chooseTask`).
 enum SmallTile {
     /// `day.enCours[0]`, with how many more of her tasks are « en cours ».
     case enCours(TileTask, chrono: EnCoursChrono, othersDoing: Int)
     case suggested(TileTask, start: Date?, daysLate: Int?)
-    /// « Choisir »: a page of `day.next`.
-    case picking(PickerPage)
     /// Helpy's picker has nothing left for today.
     case nothingToSuggest
 
-    static func pick(from vault: TaskVault, in container: SharedContainer, at now: Date) throws -> SmallTile {
+    static func pick(from vault: TaskVault, at now: Date) throws -> SmallTile {
         let day = try vault.day(on: now)
-        // Read before the band: a picked task she started is dropped while it is « en cours ».
-        let pick = try container.taskPick(for: day)
         if let doing = day.enCours.first {
             return .enCours(try TileTask(doing.task), chrono: doing.chrono, othersDoing: day.enCours.count - 1)
         }
         guard let first = day.next.first else { return .nothingToSuggest }
-        if let page = pick.page { return .picking(PickerPage(try day.next.map { try TileTask($0.task) }, page: page)) }
-        return try suggested(day.next.first { $0.task.path == pick.path } ?? first, at: now)
+        return try suggested(first, at: now)
     }
 
     private static func suggested(_ next: NextTask, at now: Date) throws -> SmallTile {
         let start = next.start.map { Calendar.current.date(bySettingHour: $0 / 60, minute: $0 % 60, second: 0, of: now)! }
         return .suggested(try TileTask(next.task), start: start, daysLate: next.daysLate)
-    }
-}
-
-/// A page of `day.next` while she picks, `rowsPerPage` titles: as many 44 pt rows as fit above
-/// the ▼ and ✕ row. ▼ shows the next page, the first again after the last.
-struct PickerPage {
-    static let rowsPerPage = 2
-
-    let tasks: [TileTask]
-    /// From 0.
-    let page: Int
-    let pageCount: Int
-
-    /// At least one page, empty when the list is.
-    static func pageCount(of count: Int) -> Int {
-        max(1, (count + rowsPerPage - 1) / rowsPerPage)
-    }
-
-    /// The page ▼ shows after `page`, in a list of `count` tasks.
-    static func after(_ page: Int, count: Int) -> Int {
-        (page + 1) % pageCount(of: count)
-    }
-}
-
-extension PickerPage {
-    /// The list as it is now: a page past its end, kept from a longer list, is its first again.
-    init(_ next: [TileTask], page: Int) {
-        let pageCount = Self.pageCount(of: next.count)
-        let shown = page < pageCount ? page : 0
-        self.init(tasks: Array(next.dropFirst(shown * Self.rowsPerPage).prefix(Self.rowsPerPage)), page: shown, pageCount: pageCount)
     }
 }
 

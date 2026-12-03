@@ -53,8 +53,8 @@ struct TaskWidgetProvider: TimelineProvider {
 
     static func timeline(for family: WidgetFamily, at now: Date) -> Timeline<TaskWidgetEntry> {
         family == .systemLarge
-            ? hourOf(AgendaEntry.load(at: now) { vault, _ in try AgendaTile(day: vault.day(on: now)) }, TaskWidgetEntry.agenda)
-            : hourOf(TaskTileEntry.load(at: now) { try SmallTile.pick(from: $0, in: $1, at: now) }, TaskWidgetEntry.small)
+            ? hourOf(AgendaEntry.load(at: now) { try AgendaTile(day: $0.day(on: now)) }, TaskWidgetEntry.agenda)
+            : hourOf(TaskTileEntry.load(at: now) { try SmallTile.pick(from: $0, at: now) }, TaskWidgetEntry.small)
     }
 
     private static func hourOf<Content>(_ entry: DayEntry<Content>, _ wrap: (DayEntry<Content>) -> TaskWidgetEntry) -> Timeline<TaskWidgetEntry> {

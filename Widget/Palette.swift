@@ -19,11 +19,11 @@ enum Palette {
     /// `$importance-palette` (`settings/_colors-importance.scss`), importance 0 to 4. The same in
     /// both themes: Helpy built it for a task row that stays light.
     static let importance: [Importance] = [
-        Importance(base: 0xE0DEE6, accent: 0xB6BFD1, face: 0x8B85B1),
-        Importance(base: 0xD2E4EB, accent: 0x5DBDE4, face: 0x1E7193),
-        Importance(base: 0xD7DDDA, accent: 0x76BABC, face: 0x3C7B87),
-        Importance(base: 0xF8DBB2, accent: 0xF1B76A, face: 0xEDA545),
-        Importance(base: 0xEEDBDB, accent: 0xE57695, face: 0xBB687F),
+        Importance(base: 0xE0DEE6, accent: 0xB6BFD1, face: 0x8B85B1, side: 0x8B85B1),
+        Importance(base: 0xD2E4EB, accent: 0x5DBDE4, face: 0x1E7193, side: 0x439FC5),
+        Importance(base: 0xD7DDDA, accent: 0x76BABC, face: 0x3C7B87, side: 0x67949D),
+        Importance(base: 0xF8DBB2, accent: 0xF1B76A, face: 0xEDA545, side: 0xF1B76A),
+        Importance(base: 0xEEDBDB, accent: 0xE57695, face: 0xBB687F, side: 0xC27A8E),
     ]
 
     /// `$helpy-paper-light` / `$helpy-paper-dark` (`settings/_colors-semantic.scss`).
@@ -52,17 +52,34 @@ enum Palette {
     }
 
     /// One importance level's colours: the tint's `base`, the `accent` its gradient runs from, the
-    /// `face` of its ring.
+    /// `face` of its ring, and the `side` tab a task row starts with (`side-b`).
     struct Importance {
         let base: Color
         let accent: Color
         let face: Color
+        let side: Color
 
-        init(base: UInt32, accent: UInt32, face: UInt32) {
+        init(base: UInt32, accent: UInt32, face: UInt32, side: UInt32) {
             self.base = Color(hex: base)
             self.accent = Color(hex: accent)
             self.face = Color(hex: face)
+            self.side = Color(hex: side)
         }
+    }
+
+    /// « Choisir une tâche » in the app.
+    enum Choose {
+        /// The « En cours » band's wash, from `paint` to `pale`: `$note-now-paint`, `$note-now-pale`
+        /// (`settings/_colors-lavis.scss`).
+        static let bandPaint = Color(light: 0xF7E2B4, dark: 0x4A3F3C)
+        static let bandPale = Color(light: 0xFBF0DA, dark: 0x383244)
+        /// « En retard »'s header, Aujourd'hui's `--text-error`: the theme's red in light, Helpy's
+        /// `$helpy-error-dark` in dark.
+        static let lateInk = Color(light: 0xA55095, dark: 0xCD7ABD)
+        /// A lateness block's badge (`.helpy-divider__label`): `$neutrals-grey-300`.
+        static let rankBadge = Color(hex: 0x8B85B1)
+        /// Its rule: `$neutrals-light-500`.
+        static let rankRule = Color(hex: 0xD1BABE)
     }
 
     /// Obsidian's « + » on the phone (`.helpy-global-nav__add`): `nav-add-paint` (`tools/_mixins.scss`),

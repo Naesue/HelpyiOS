@@ -23,3 +23,9 @@ public struct ObsidianLink: Equatable {
         self.url = url
     }
 }
+
+/// A tile's link to a screen of the Helpy app, which a widget `Link` opens with it.
+public enum AppLink {
+    /// The small tile's « Choisir »: the app's « Choisir une tâche ».
+    public static let chooseTask = URL(string: "helpy://choisir")!
+}

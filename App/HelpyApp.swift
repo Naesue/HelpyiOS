@@ -41,6 +41,7 @@ struct VaultScreen: View {
             .fileImporter(isPresented: $isPicking, allowedContentTypes: [.folder]) { model.choose($0) }
             .onChange(of: scenePhase, initial: true) { if scenePhase == .active { model.reload() } }
             .onOpenURL { model.openFromTile($0) }
+            .fullScreenCover(isPresented: $model.isChoosing) { ChooseTaskScreen { model.isChoosing = false } }
         }
     }
 }
@@ -80,6 +81,8 @@ struct HabitRow: View {
 final class VaultScreenModel {
     var habits: [HabitProgress] = []
     var failure: String?
+    /// « Choisir une tâche » is open, from the small tile's « Choisir ».
+    var isChoosing = false
 
     func choose(_ picked: Result<URL, Error>) {
         refresh {
@@ -100,10 +103,12 @@ final class VaultScreenModel {
         try SharedContainer.current().withVault { try $0.progress() }
     }
 
-    /// A tile's link. A widget `Link` or `widgetURL` opens this app whatever its scheme, so an
-    /// `obsidian://` one goes straight on to Obsidian; a link Obsidian does not open shows here.
+    /// A tile's link. A widget `Link` or `widgetURL` opens this app whatever its scheme: « Choisir »
+    /// opens the app's list, and an `obsidian://` one goes straight on to Obsidian; a link Obsidian
+    /// does not open shows here.
     func openFromTile(_ url: URL) {
         HelpyLog.app.log("tile link \(url.absoluteString, privacy: .public)")
+        if url == AppLink.chooseTask { return isChoosing = true }
         guard url.scheme == "obsidian" else { return show("Lien de widget inconnu : \(url.absoluteString)") }
         UIApplication.shared.open(url) { [weak self] isOpened in
             if !isOpened { self?.show("Obsidian n’a pas ouvert \(url.absoluteString)") }

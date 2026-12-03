@@ -60,10 +60,12 @@ enum Fixtures {
         "late": [["path": "Tâches/late.md", "daysLate": 2, "importance": 4]] as [[String: Any]],
         "continue": [["path": "Tâches/span.md", "importance": 3, "due": "2026-12-06", "duringLabel": "3 jours", "duringTier": "fresh"]] as [[String: Any]],
         "next": [
-            ["path": "Tâches/file.md", "start": NSNull(), "daysLate": NSNull(), "importance": 1],
-            ["path": "Tâches/late.md", "start": NSNull(), "daysLate": 2, "importance": 4],
-            ["path": "Tâches/span.md", "start": NSNull(), "daysLate": NSNull(), "importance": 3],
-            ["path": "Tâches/call.md", "start": 570, "daysLate": NSNull(), "importance": 0],
+            ["path": "Tâches/file.md", "start": NSNull(), "daysLate": NSNull(), "importance": 1, "section": "today", "lateBlock": NSNull(), "pills": [] as [Any]],
+            ["path": "Tâches/late.md", "start": NSNull(), "daysLate": 2, "importance": 4, "section": "late", "lateBlock": "2–3 jours", "pills": [] as [Any]],
+            ["path": "Tâches/span.md", "start": NSNull(), "daysLate": NSNull(), "importance": 3, "section": "continue", "lateBlock": NSNull(),
+             "pills": [["icon": "deskclock.fill", "label": "3 jours", "tier": "fresh"]]],
+            ["path": "Tâches/call.md", "start": 570, "daysLate": NSNull(), "importance": 0, "section": NSNull(), "lateBlock": NSNull(),
+             "pills": [["icon": "calendar", "label": "09h30", "tier": "fresh"]]],
         ] as [[String: Any]],
         "running": ["Tâches/write.md", "Tâches/read.md"],
         "enCours": [
@@ -81,7 +83,7 @@ enum Fixtures {
 
     /// `_app/tasks-index.json` in schema 2. `day: nil` leaves the section out, as before Helpy published it.
     static func index(today: String = "2026-12-03", tasks: [[String: Any]] = Fixtures.dayTasks, day: [String: Any]? = Fixtures.day,
-                      writerVersion: Int = 5) -> String {
+                      writerVersion: Int = 6) -> String {
         let definitions = try! JSONSerialization.jsonObject(with: Data(definitionsJSON.utf8))
         var index: [String: Any] = [
             "schema": 2, "writerVersion": writerVersion, "generatedAt": "2026-12-03T09:33:06.478Z", "refreshedAt": "2026-12-03T09:33:06.478Z", "today": today,
@@ -324,7 +326,8 @@ enum Fixtures {
         return folder
     }
 
-    private static func write(_ files: [String: String]) throws -> URL {
+    /// A throwaway vault holding `files`.
+    static func write(_ files: [String: String]) throws -> URL {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         for (path, text) in files {
             let url = root.appendingPathComponent(path)

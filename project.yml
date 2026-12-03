@@ -19,7 +19,12 @@ targets:
   Helpy:
     type: application
     platform: iOS
-    sources: [App]
+    # « Choisir une tâche » draws with the tiles' colours, look and fonts.
+    sources:
+      - App
+      - Widget/Palette.swift
+      - Widget/HelpyLook.swift
+      - Widget/Fonts
     dependencies:
       - package: HelpyCore
       - target: HelpyWidgets
@@ -31,6 +36,10 @@ targets:
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         UILaunchScreen: {}
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        UIAppFonts:
+          - AtkinsonHyperlegible-Regular.ttf
+          - AtkinsonHyperlegible-Bold.ttf
+          - Fraunces-Medium.ttf
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: io.github.naesue.helpy
@@ -64,6 +73,7 @@ targets:
     sources:
       - path: Widget
         excludes: [HelpyWidgetBundle.swift, Info.plist]
+      - App/ChooseTaskView.swift
       - WidgetSnapshots
     dependencies:
       - package: HelpyCore
