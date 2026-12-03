@@ -4,9 +4,10 @@ import os
 import SwiftUI
 import WidgetKit
 
-/// A task's title: a widget `Link`. The system opens the Helpy app with it, whatever its scheme,
-/// and the app hands it to Obsidian at once (`TileLinkForwarding`). On her iPhone (iOS 27,
-/// 2026-12-03) a `Button(intent: OpenURLIntent(url))` here received the tap and ran nothing.
+/// A task's title or the « + »: a widget `Link`. The system opens the Helpy app with it, whatever
+/// its scheme, and the app hands it to Obsidian at once (`VaultScreenModel.openFromTile`). On her
+/// iPhone (iOS 27, 2026-12-03) neither `Button(intent: OpenURLIntent(url))` nor an intent that
+/// returns `OpenURLIntent` opened anything: both ran, and iOS opened no app.
 struct ObsidianButton<Label: View>: View {
     let url: URL
     @ViewBuilder let label: () -> Label
@@ -26,26 +27,6 @@ enum TaskTap {
         HelpyLog.taps.log("\(action, privacy: .public) « \(name, privacy: .public) »")
         let container = try SharedContainer.current()
         try container.recordTaskTap(of: name) { try container.withTaskVault(work) }
-    }
-}
-
-/// The « + »'s trial of the system opening Obsidian with no Helpy app in between: an intent that
-/// returns `OpenURLIntent` for the system to run next. Kept only if her iPhone opens Obsidian.
-struct OpenInObsidianIntent: AppIntent {
-    static let title: LocalizedStringResource = "Ouvrir dans Obsidian"
-    static let isDiscoverable = false
-
-    @Parameter(title: "Lien") var url: URL
-
-    init() {}
-
-    init(url: URL) {
-        self.url = url
-    }
-
-    func perform() async throws -> some IntentResult & OpensIntent {
-        HelpyLog.taps.log("open \(url.absoluteString, privacy: .public)")
-        return .result(opensIntent: OpenURLIntent(url))
     }
 }
 
