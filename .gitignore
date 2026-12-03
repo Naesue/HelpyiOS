@@ -8,3 +8,6 @@ build/
 dist/
 .build/
 .swiftpm/
+
+# The phone-install tool (built in CI)
+tools/phone-install/target/

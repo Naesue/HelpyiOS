@@ -31,6 +31,7 @@ Helpy (`~/Documents/o1.Projets/Personnels/Helpy`, code in `vault/_app/CustomJS/s
 | `bash tests/run.sh` | PC, the epic child gate | The bridge check against Helpy main, then requires a green `build.yml` run of `HEAD`. Without one it prints the commands that make one: `git push -u origin HEAD`, `gh workflow run build.yml --ref <branch>`, `gh run watch` |
 | `node scripts/check-helpy-bridge.mjs [vault]` | Any machine with Helpy at `../Helpy`; Helpy's pre-commit | Runs `HabitBridge`, and `TaskBridge` over `ObsidianApp` in a bare `vm` context (no console, timers or crypto, like JavaScriptCore), against Helpy's real code: start, stop and done each followed by a refresh, an agent task never in her day, every `window.customJS` name Helpy reaches booted. Notes stay in memory. Also compares `Palette.swift` with Helpy's SCSS through Helpy's Sass |
 | `node --jitless scripts/check-helpy-bridge.mjs --timing [vault]` | By hand, after a change to the bridge or a big Helpy change | Only the budget: a boot, a start and a refresh over every note of the vault, cold frontmatter cache, without a JIT as in an iOS widget extension, under 5 s. Refuses to run with a JIT |
+| `HELPY_PHONE_UDID=<udid> bash scripts/install-phone.sh [commit]` | PC, the phone plugged in by USB, iloader logged in once | Installs the commit's green `build.yml` IPA (default `origin/main`) with no click: `tools/phone-install`, built by `phone-install.yml`, signs with the Apple ID, certificate and anisette identity iloader keeps in the keyring. Asks for a 2FA code only in a terminal |
 
 The Linux PC has no Swift toolchain, so CI is the only Swift check. `.github/workflows/build.yml` runs on every push to `main` (or by hand): it runs the tests, generates the project, renders the widget snapshots and uploads them as `Helpy-snapshots`, then uploads the unsigned IPA as `Helpy-ipa`. The snapshots are the only way to see a tile from the PC.
 
@@ -54,6 +55,7 @@ The Linux PC has no Swift toolchain, so CI is the only Swift check. `.github/wor
   - `Fonts/`: Atkinson Hyperlegible Regular and Bold, Fraunces Medium (`UIAppFonts`), and `HelpyFont`, their names for `Font.custom`.
 - `WidgetSnapshots/`: the `HelpyWidgetSnapshots` test target. `SnapshotRenderer.render(name, size:)` draws a view at scale 3, light and dark, into `$SNAPSHOT_DIR/<name>-<light|dark>.png` (CI sets `TEST_RUNNER_SNAPSHOT_DIR`), after registering the bundled fonts and failing when one does not resolve.
 - `scripts/check-helpy-bridge.mjs`: the bridge and the palette against a Helpy checkout.
+- `tools/phone-install/`: a Rust tool over `isideload`, the library iloader is built on, with iloader 2.4.3's settings and `Cargo.lock`, so it reuses iloader's certificate instead of making one. CI builds it (`.github/workflows/phone-install.yml`); `scripts/install-phone.sh` runs it.
 
 ## Conventions
 
