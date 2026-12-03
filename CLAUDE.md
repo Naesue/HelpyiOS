@@ -17,8 +17,8 @@ Helpy (`~/Documents/o1.Projets/Personnels/Helpy`, code in `vault/_app/CustomJS/s
   - App-group and bookmark plumbing, and the signing profile.
 
   A port hands Helpy raw values and lets Helpy decide what they mean: `DailyNote.habitValues` passes a non-number as the text after `name:` (`""` for a nested map), and Helpy counts it as 0.
-- **One sanctioned copy:** `Widget/Palette.swift` mirrors `$habit-tones` in Helpy's `vault/.obsidian/sass/settings/_colors-palette.scss`, because SCSS can't run here. Change both together.
-- **The bridge check runs from Helpy's pre-commit.** Every Helpy commit that stages CustomJS source runs `scripts/check-helpy-bridge.mjs` against its own vault and fails on a break. Run it here by hand after changing the bridge.
+- **One sanctioned copy:** `Widget/Palette.swift` mirrors Helpy's colours, because SCSS can't run here: `$habit-tones` and the overdue pill (`$pill-variants.overdue` with its `$pill-tone-soften`, `$tone-angle`, `$tone-end-at`, `$tone-ink`) from `_colors-palette.scss`, `$importance-palette` from `_colors-importance.scss`, the paper and ink tokens (`$helpy-paper-*`, `$helpy-ink-*`, `$helpy-ink-muted-light`, `$helpy-line-*`, `$helpy-rose`) from `_colors-semantic.scss`, and `$neutrals-grey-500`, all under `vault/.obsidian/sass/settings/`. The bridge check compiles each source with Helpy's own Sass and names every value that drifted; its `PALETTE_SOURCES` map lists them, so a new mirrored colour gets an entry there. The fonts in `Widget/Fonts/` are byte-for-byte copies of Helpy's `vault/_app/assets/fonts/`.
+- **The bridge check runs from Helpy's pre-commit.** Every Helpy commit that stages CustomJS source runs `scripts/check-helpy-bridge.mjs` against its own vault and fails on a break, so a SCSS-only colour change is caught at the next such commit. Run it here by hand after changing the bridge or `Palette.swift`.
 
 ## Commands
 
@@ -27,9 +27,9 @@ Helpy (`~/Documents/o1.Projets/Personnels/Helpy`, code in `vault/_app/CustomJS/s
 | `swift test --package-path HelpyCore` | Mac, CI | HelpyCore tests |
 | `xcodegen generate` | Mac, CI | Generates `Helpy.xcodeproj` from `project.yml` (gitignored) |
 | `bash tests/run.sh` | PC, the epic child gate | The bridge check against Helpy main, then requires a green `build.yml` run of `HEAD`. Without one it prints the commands that make one: `git push -u origin HEAD`, `gh workflow run build.yml --ref <branch>`, `gh run watch` |
-| `node scripts/check-helpy-bridge.mjs [vault]` | Any machine with Helpy at `../Helpy`; Helpy's pre-commit | Runs `HabitBridge` against Helpy's real code; notes stay in memory |
+| `node scripts/check-helpy-bridge.mjs [vault]` | Any machine with Helpy at `../Helpy`; Helpy's pre-commit | Runs `HabitBridge` against Helpy's real code (notes stay in memory), and compares `Palette.swift` with Helpy's SCSS through Helpy's Sass |
 
-The Linux PC has no Swift toolchain, so CI is the only Swift check. `.github/workflows/build.yml` runs on every push to `main` (or by hand): it runs the tests, generates the project and uploads the unsigned IPA as `Helpy-ipa`.
+The Linux PC has no Swift toolchain, so CI is the only Swift check. `.github/workflows/build.yml` runs on every push to `main` (or by hand): it runs the tests, generates the project, renders the widget snapshots and uploads them as `Helpy-snapshots`, then uploads the unsigned IPA as `Helpy-ipa`. The snapshots are the only way to see a tile from the PC.
 
 ## Layout
 
@@ -42,7 +42,10 @@ The Linux PC has no Swift toolchain, so CI is the only Swift check. `.github/wor
   - `VaultFiles`, `SharedContainer` (app group `group.<app bundle ID>`, vault bookmark, last tap failure), `SigningProfile`, `HelpyError` (every failure, worded in French for the red tile).
 - `App/`: picks the vault folder, lists and bumps habits, shows when the signature expires.
 - `Widget/`: the habit grid and `BumpHabitIntent`, which bumps a habit inside the widget.
-- `scripts/check-helpy-bridge.mjs`: the bridge against a Helpy checkout.
+  - `HelpyWidgetBundle.swift` holds `@main` alone, so the snapshot target can compile every other widget file.
+  - `Fonts/`: Atkinson Hyperlegible Regular and Bold, Fraunces Medium (`UIAppFonts`), and `HelpyFont`, their names for `Font.custom`.
+- `WidgetSnapshots/`: the `HelpyWidgetSnapshots` test target. `SnapshotRenderer.render(name, size:)` draws a view at scale 3, light and dark, into `$SNAPSHOT_DIR/<name>-<light|dark>.png` (CI sets `TEST_RUNNER_SNAPSHOT_DIR`), after registering the bundled fonts and failing when one does not resolve.
+- `scripts/check-helpy-bridge.mjs`: the bridge and the palette against a Helpy checkout.
 
 ## Conventions
 

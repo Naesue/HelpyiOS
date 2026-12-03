@@ -1,8 +1,11 @@
 import SwiftUI
 import UIKit
 
-/// Helpy's habit tones (`settings/_colors-palette.scss`, `$habit-tones`): one hue per habit, cycled.
+/// Helpy's colours, copied from its SCSS (`vault/.obsidian/sass/`) because SCSS can't run here.
+/// `scripts/check-helpy-bridge.mjs` compiles each source with Helpy's own Sass and names every
+/// value here that drifted, so a mirrored line keeps the `0x` hex or number it has.
 enum Palette {
+    /// `$habit-tones` (`settings/_colors-palette.scss`): one hue per habit, cycled.
     static let tones: [Color] = [
         Color(hex: 0x63ADA9),
         Color(hex: 0xAD76A3),
@@ -12,11 +15,66 @@ enum Palette {
         Color(light: 0x9B7438, dark: 0xC09A5F),
     ]
 
+    /// `$importance-palette` (`settings/_colors-importance.scss`), importance 0 to 4. The same in
+    /// both themes: Helpy built it for a task row that stays light.
+    static let importance: [Importance] = [
+        Importance(base: 0xE0DEE6, accent: 0xB6BFD1, face: 0x8B85B1),
+        Importance(base: 0xD2E4EB, accent: 0x5DBDE4, face: 0x1E7193),
+        Importance(base: 0xD7DDDA, accent: 0x76BABC, face: 0x3C7B87),
+        Importance(base: 0xF8DBB2, accent: 0xF1B76A, face: 0xEDA545),
+        Importance(base: 0xEEDBDB, accent: 0xE57695, face: 0xBB687F),
+    ]
+
+    /// `$helpy-paper-light` / `$helpy-paper-dark` (`settings/_colors-semantic.scss`).
+    static let paper = Color(light: 0xEDE6DD, dark: 0x26232D)
+    /// Ink on the paper: `$helpy-ink-light` / `$helpy-ink-dark`.
+    static let ink = Color(light: 0x575279, dark: 0xD9D4E8)
+    /// A task's title on its importance tint, which stays light: `$neutrals-grey-500`
+    /// (`settings/_tokens-figma.generated.scss`), as on Helpy's `.task-item`.
+    static let titleInk = Color(hex: 0x463C77)
+    /// Secondary ink: `$helpy-ink-muted-light`. Helpy's dark side is the theme's `--text-muted`,
+    /// which no SCSS file holds.
+    static let mutedInk = Color(hex: 0x5C5779)
+    /// The line between a card and the paper: `$helpy-line-light` / `$helpy-line-dark`.
+    static let hairline = Color(light: 0xDDD5C4, dark: 0x3D382E)
+    /// The agenda's now line: `$helpy-rose`.
+    static let nowLine = Color(hex: 0xB75A5A)
+
     static let background = Color(light: 0xF4F1EC, dark: 0x1C1B22)
     static let failure = Color(hex: 0x3A0A0A)
 
     static func tone(at index: Int) -> Color {
         tones[index % tones.count]
+    }
+
+    /// One importance level's colours: the tint's `base`, the `accent` its gradient runs from, the
+    /// `face` of its ring.
+    struct Importance {
+        let base: Color
+        let accent: Color
+        let face: Color
+
+        init(base: UInt32, accent: UInt32, face: UInt32) {
+            self.base = Color(hex: base)
+            self.accent = Color(hex: accent)
+            self.face = Color(hex: face)
+        }
+    }
+
+    /// Helpy's « En retard » pill: `$pill-variants.overdue` (`settings/_colors-palette.scss`), painted
+    /// as `pill-look` paints it (`tools/_mixins.scss`): the light stop moved `soften` toward the deep
+    /// one, the gradient at `angle` degrees ending at `endAt`, in white ink.
+    enum OverduePill {
+        static let from = Color(hex: 0xDA8686)
+        static let to = Color(hex: 0xB67084)
+        /// `$pill-tone-soften`
+        static let soften = 0.5
+        /// `$tone-angle`
+        static let angle = 138.0
+        /// `$tone-end-at`
+        static let endAt = 0.91
+        /// `$tone-ink`
+        static let ink = Color(hex: 0xFFFFFF)
     }
 }
 

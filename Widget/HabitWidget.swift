@@ -2,13 +2,6 @@ import HelpyCore
 import SwiftUI
 import WidgetKit
 
-@main
-struct HabitWidgetBundle: WidgetBundle {
-    var body: some Widget {
-        HabitWidget()
-    }
-}
-
 struct HabitWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "HabitWidget", provider: HabitProvider()) { entry in
