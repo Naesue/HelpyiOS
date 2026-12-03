@@ -167,13 +167,13 @@ private struct SuggestedTile: View {
                             Image(systemName: "chevron.right").font(.system(size: 8, weight: .bold))
                         }
                         .foregroundStyle(TintInk.muted)
-                        .frame(height: 22)
+                        .frame(height: 18)
                     }
                     .buttonStyle(.plain)
                     Spacer(minLength: 4)
                     pager
                 }
-                .padding(.top, 4)
+                .padding(.top, 2)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -194,8 +194,9 @@ private struct When: View {
             let minutes = Int((start.timeIntervalSince(now) / 60).rounded(.up))
             HStack(alignment: .firstTextBaseline, spacing: 5) {
                 Text(minutes >= 0 ? "dans" : "il y a").font(HelpyFont.text.size(12)).foregroundStyle(TintInk.muted)
-                Text(DurationText.of(minutes: abs(minutes))).font(HelpyFont.bold.size(20)).foregroundStyle(TintInk.title)
                     .fixedSize()
+                Text(DurationText.of(minutes: abs(minutes))).font(HelpyFont.bold.size(20)).foregroundStyle(TintInk.title)
+                    .lineLimit(1).minimumScaleFactor(0.7)
                 Spacer(minLength: 2)
                 Text(Self.hour.string(from: start)).font(HelpyFont.text.size(12)).foregroundStyle(TintInk.muted)
                     .fixedSize()
