@@ -102,7 +102,7 @@ private struct RunningTile: View {
             Spacer(minLength: 4)
             HStack {
                 RoundAction(intent: StopTaskIntent(path: task.path, taskName: task.name), label: "Arrêter le chrono", isFilled: false) {
-                    RoundedRectangle(cornerRadius: 2).frame(width: 9, height: 9)
+                    RoundedRectangle(cornerRadius: 1.5).frame(width: 7, height: 7)
                 }
                 Spacer(minLength: 2)
                 VStack(spacing: 1) {
@@ -112,7 +112,7 @@ private struct RunningTile: View {
                 .monospacedDigit()
                 Spacer(minLength: 2)
                 RoundAction(intent: CompleteTaskIntent(path: task.path, taskName: task.name), label: "Terminer la tâche", isFilled: true) {
-                    Image(systemName: "checkmark").font(.system(size: 13, weight: .heavy))
+                    Image(systemName: "checkmark").font(.system(size: 11, weight: .bold))
                 }
             }
         }
@@ -142,6 +142,7 @@ private struct SuggestedTile: View {
             Text(task.name)
                 .font(HelpyFont.bold.size(15)).foregroundStyle(TintInk.title)
                 .lineLimit(2).multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: true)
             if let notice {
                 FailureText(text: notice).padding(.vertical, 6)
             } else {
@@ -150,7 +151,7 @@ private struct SuggestedTile: View {
             }
             Button(intent: StartTaskIntent(path: task.path, taskName: task.name)) {
                 HStack(spacing: 6) {
-                    Image(systemName: "play.fill").font(.system(size: 12))
+                    Image(systemName: "play.fill").font(.system(size: 9))
                     Text("Démarrer").font(HelpyFont.bold.size(14))
                 }
                 .foregroundStyle(TintInk.onButton)
@@ -194,8 +195,10 @@ private struct When: View {
             HStack(alignment: .firstTextBaseline, spacing: 5) {
                 Text(minutes >= 0 ? "dans" : "il y a").font(HelpyFont.text.size(12)).foregroundStyle(TintInk.muted)
                 Text(DurationText.of(minutes: abs(minutes))).font(HelpyFont.bold.size(20)).foregroundStyle(TintInk.title)
+                    .fixedSize()
                 Spacer(minLength: 2)
                 Text(Self.hour.string(from: start)).font(HelpyFont.text.size(12)).foregroundStyle(TintInk.muted)
+                    .fixedSize()
             }
             .monospacedDigit()
         } else {
