@@ -12,11 +12,12 @@ final class HabitVaultTests: XCTestCase {
         XCTAssertEqual(progress.map(\.done), [1, 2, 0])
     }
 
-    func testBumpWritesTheValueHelpyComputes() throws {
+    func testBumpWritesTheValueHelpyComputesAndReturnsTheNewProgress() throws {
         let (vault, root) = try Fixtures.vault([todayPath: Fixtures.note(habits: ["reading: 1"])])
-        try vault.bump("reading")
+        let progress = try vault.bump("reading")
         let text = try String(contentsOf: root.appendingPathComponent(todayPath), encoding: .utf8)
         XCTAssertEqual(text, Fixtures.note(habits: ["reading: 2"]))
+        XCTAssertEqual(progress.map(\.done), [2, 0, 0])
     }
 
     func testHelpysOwnErrorReachesTheTileAsItsMessage() throws {
@@ -35,7 +36,7 @@ final class HabitVaultTests: XCTestCase {
         let registryPath = "_app/CustomJS/src/domain/habit/habit.registry.js"
         let registry = Fixtures.habitRegistry(actionDependencies: #"["obsidianHabitAdapter", "notificationService"]"#)
         let (vault, _) = try Fixtures.vault([registryPath: registry, todayPath: Fixtures.note(habits: [])])
-        XCTAssertThrowsError(try vault.progress()) { XCTAssertTrue(HelpyError.describe($0).contains("« notificationService » absent des registres")) }
+        XCTAssertThrowsError(try vault.progress()) { XCTAssertTrue(HelpyError.describe($0).contains("Component not found: notificationService")) }
     }
 
     func testUnknownSidecarSchemaFailsLoud() throws {

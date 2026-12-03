@@ -14,8 +14,9 @@ public struct DailyNote: Equatable {
         self.path = path
     }
 
-    /// The `habits:` map for Helpy's adapter port: numbers as numbers, anything else (Anki's
-    /// nested map) as its raw text. Helpy decides what a non-number counts as.
+    /// The `habits:` map for Helpy's adapter port: numbers as numbers, anything else as the text
+    /// after `name:`, which is `""` for a nested map such as Anki's. Helpy decides what a
+    /// non-number counts as.
     public func habitValues() throws -> [String: Any] {
         try habitsBlock().entries.mapValues(\.value.portValue)
     }

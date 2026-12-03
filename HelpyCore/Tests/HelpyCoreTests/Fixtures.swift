@@ -25,10 +25,51 @@ enum Fixtures {
     /// Where the stand-in action keeps "today's" note.
     static let todayPath = "Journal/2.md"
 
-    /// Stand-ins for Helpy's CustomJS at the paths `HabitBridge` loads: the same loader
-    /// contract, registry shape and adapter port, with none of Helpy's rules. Those run
-    /// against the real Helpy in `scripts/check-helpy-bridge.mjs`.
+    /// Stand-ins for Helpy's CustomJS at the paths `HabitBridge` loads: the same loader and
+    /// container contracts, registry shape and adapter port, with none of Helpy's rules. Those
+    /// run against the real Helpy in `scripts/check-helpy-bridge.mjs`.
     static let helpySources: [String: String] = [
+        "_app/CustomJS/src/system/ServiceRegistry.js": "class ServiceRegistry {}",
+        "_app/CustomJS/src/system/DependencyContainer.js": #"""
+        class DependencyContainer {
+          constructor(loader) {
+            this.loader = loader;
+            this.services = {};
+            this.loaded = {};
+          }
+          async bootstrapFor(names, registryPaths, instances) {
+            Object.assign(this.services, instances);
+            const entries = {};
+            for (const path of registryPaths) {
+              for (const entry of (await this.loader.load(path, "CONFIG_EXPORTS")).REGISTRY) entries[entry.name] = entry;
+            }
+            for (const name of names) await this.#load(name, entries);
+          }
+          async #load(name, entries) {
+            if (name in this.services || name in this.loaded) return;
+            const entry = entries[name];
+            if (!entry) throw new Error(`Component not found: ${name}`);
+            const loadDeps = {};
+            for (const dep of entry.loadDeps ?? []) {
+              await this.#load(dep, entries);
+              loadDeps[dep] = this.loaded[dep].Component;
+            }
+            for (const dep of entry.dependencies) await this.#load(dep, entries);
+            this.loaded[name] = { entry, Component: await this.loader.load(entry.path, entry.className, loadDeps) };
+          }
+          getExposedServiceNames() {
+            return Object.keys(this.loaded).filter((name) => this.loaded[name].entry.expose);
+          }
+          get(name) {
+            if (!(name in this.services)) {
+              const { entry, Component } = this.loaded[name];
+              const dependencies = entry.dependencies.map((dep) => this.get(dep));
+              this.services[name] = entry.type === "instance" ? new Component(...dependencies) : Component;
+            }
+            return this.services[name];
+          }
+        }
+        """#,
         "_app/CustomJS/src/system/ComponentLoader.js": #"""
         class ComponentLoader {
           async load(path, className, loadDeps = {}) {
@@ -42,7 +83,7 @@ enum Fixtures {
         // EXPORTS_END
         """#,
         "_app/CustomJS/src/system/shared.registry.js": registry([
-            #"{ name: "dateArithmetic", path: "Fake/DateArithmetic.js", className: "DateArithmetic", type: "static", dependencies: [] }"#,
+            #"{ name: "dateArithmetic", path: "Fake/DateArithmetic.js", className: "DateArithmetic", type: "static", dependencies: [], expose: true }"#,
             #"{ name: "clock", path: "Fake/Clock.js", className: "Clock", type: "instance", dependencies: ["dateArithmetic"] }"#,
             #"{ name: "journalConfig", path: "Fake/journal.config.js", className: "CONFIG_EXPORTS", type: "exports", dependencies: [] }"#,
         ]),

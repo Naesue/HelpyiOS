@@ -79,7 +79,10 @@ final class VaultScreenModel {
     var failure: String?
 
     func choose(_ picked: Result<URL, Error>) {
-        refresh { try SharedContainer.current().rememberVault(picked.get()) }
+        refresh {
+            try SharedContainer.current().rememberVault(picked.get())
+            return try Self.currentProgress()
+        }
     }
 
     func bump(_ habit: HabitProgress) {
@@ -87,14 +90,17 @@ final class VaultScreenModel {
     }
 
     func reload() {
-        refresh {}
+        refresh(Self.currentProgress)
     }
 
-    /// Runs the action, then rereads the vault and redraws the widget; any failure is shown as is.
-    private func refresh(after action: () throws -> Void) {
+    private static func currentProgress() throws -> [HabitProgress] {
+        try SharedContainer.current().withVault { try $0.progress() }
+    }
+
+    /// Shows the habits `load` returns and redraws the widget; any failure is shown as is.
+    private func refresh(_ load: () throws -> [HabitProgress]) {
         do {
-            try action()
-            habits = try SharedContainer.current().withVault { try $0.progress() }
+            habits = try load()
             failure = nil
             WidgetCenter.shared.reloadAllTimelines()
         } catch {

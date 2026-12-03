@@ -16,20 +16,28 @@ public struct HabitVault {
     /// Each habit with Helpy's count of it: today for daily habits, this week for weekly ones.
     public func progress() throws -> [HabitProgress] {
         let sidecar = try Sidecar.read(from: files)
-        let counts = try runtime(sidecar).progress()
-        return try sidecar.definitions.map { definition -> HabitProgress in
-            guard let done = counts[definition.name] else { throw HelpyError.missingProgress(definition.name) }
-            return HabitProgress(definition: definition, done: done)
-        }
+        return try progress(of: sidecar, from: runtime(sidecar))
     }
 
-    /// Helpy writes the habit's next value into today's note.
-    public func bump(_ name: String) throws {
-        try runtime(Sidecar.read(from: files)).increment(name)
+    /// Helpy writes the habit's next value into today's note; the progress after it comes
+    /// from the same boot of Helpy's code.
+    public func bump(_ name: String) throws -> [HabitProgress] {
+        let sidecar = try Sidecar.read(from: files)
+        let runtime = try runtime(sidecar)
+        try runtime.increment(name)
+        return try progress(of: sidecar, from: runtime)
     }
 
     func runtime(_ sidecar: Sidecar) throws -> HelpyRuntime {
         try HelpyRuntime(host: HabitHost(files: files, sidecarText: sidecar.text))
+    }
+
+    private func progress(of sidecar: Sidecar, from runtime: HelpyRuntime) throws -> [HabitProgress] {
+        let counts = try runtime.progress()
+        return try sidecar.definitions.map { definition -> HabitProgress in
+            guard let done = counts[definition.name] else { throw HelpyError.missingProgress(definition.name) }
+            return HabitProgress(definition: definition, done: done)
+        }
     }
 }
 

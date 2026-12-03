@@ -7,7 +7,7 @@ The iPhone app and home-screen widgets for the Helpy Obsidian vault. Swift and S
 Helpy (`~/Documents/o1.Projets/Personnels/Helpy`, code in `vault/_app/CustomJS/src/`) owns every domain rule. This repo runs Helpy's code or reads what Helpy publishes. It never re-implements a rule in Swift, not even a "small" one and not as a stopgap.
 
 - **Search Helpy before writing any rule.** Counting, wrapping, toggling, goals, day boundaries, week brackets, daily-note paths, what a frontmatter value means: grep `vault/_app/CustomJS/src` first. If Helpy has it, call it.
-- **Call it through the bridge.** `HelpyRuntime` boots Helpy's code in JavaScriptCore from the vault's own sources. Helpy's `ComponentLoader` evaluates the files that Helpy's registries (`system/shared.registry.js`, `domain/habit/habit.registry.js`) name. `HabitBridge` knows registry names (`habitIncrementAction`, `dateArithmetic`) and port names (`obsidianHabitAdapter`). It never knows file paths, constructor order or rules. A new capability means resolving another registry entry, never porting a class.
+- **Call it through the bridge.** `HelpyRuntime` boots Helpy's code in JavaScriptCore from the vault's own sources. Helpy's `ComponentLoader` evaluates the files, and Helpy's `DependencyContainer.bootstrapFor` builds what Helpy's registries (`system/shared.registry.js`, `domain/habit/habit.registry.js`) say the action needs. `HabitBridge` knows the system file paths, those two registries, the name it asks for (`habitIncrementAction`) and the port it supplies (`obsidianHabitAdapter`). It never knows how Helpy builds a service, and never a rule. A new capability means asking the container for another name, never porting a class.
 - **Or read what Helpy publishes.** `_app/tasks-index.json`, whose contract is Helpy's `vault/_app/sidecar-schema.md`. Assert `schema == 2`.
 - **Missing in Helpy? Add it there first**, with Helpy's tests, then call it from here.
 - **What Swift owns:**
@@ -16,9 +16,9 @@ Helpy (`~/Documents/o1.Projets/Personnels/Helpy`, code in `vault/_app/CustomJS/s
   - Presentation: SwiftUI views, tile order, display names.
   - App-group and bookmark plumbing, and the signing profile.
 
-  A port hands Helpy raw values and lets Helpy decide what they mean: `DailyNote.habitValues` passes a non-number as its raw text, and Helpy counts it as 0.
+  A port hands Helpy raw values and lets Helpy decide what they mean: `DailyNote.habitValues` passes a non-number as the text after `name:` (`""` for a nested map), and Helpy counts it as 0.
 - **One sanctioned copy:** `Widget/Palette.swift` mirrors `$habit-tones` in Helpy's `vault/.obsidian/sass/settings/_colors-palette.scss`, because SCSS can't run here. Change both together.
-- **Check after Helpy changes the habit graph** (its registries, `HabitIncrementAction`, or the adapter port): run `node scripts/check-helpy-bridge.mjs`.
+- **The bridge check runs from Helpy's pre-commit.** Every Helpy commit that stages CustomJS source runs `scripts/check-helpy-bridge.mjs` against its own vault and fails on a break. Run it here by hand after changing the bridge.
 
 ## Commands
 
@@ -26,7 +26,7 @@ Helpy (`~/Documents/o1.Projets/Personnels/Helpy`, code in `vault/_app/CustomJS/s
 | --- | --- | --- |
 | `swift test --package-path HelpyCore` | Mac, CI | HelpyCore tests |
 | `xcodegen generate` | Mac, CI | Generates `Helpy.xcodeproj` from `project.yml` (gitignored) |
-| `node scripts/check-helpy-bridge.mjs [vault]` | Any machine with Helpy at `../Helpy` | Runs `HabitBridge` against Helpy's real code; notes stay in memory |
+| `node scripts/check-helpy-bridge.mjs [vault]` | Any machine with Helpy at `../Helpy`; Helpy's pre-commit | Runs `HabitBridge` against Helpy's real code; notes stay in memory |
 
 The Linux PC has no Swift toolchain, so CI is the only Swift check. `.github/workflows/build.yml` runs on every push to `main` (or by hand): it runs the tests, generates the project and uploads the unsigned IPA as `Helpy-ipa`.
 
