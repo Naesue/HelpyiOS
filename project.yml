@@ -29,6 +29,10 @@ targets:
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         UILaunchScreen: {}
+        # The task tiles' links (`helpy://obsidian?url=…`), which the app forwards to Obsidian.
+        CFBundleURLTypes:
+          - CFBundleURLName: io.github.naesue.helpy
+            CFBundleURLSchemes: [helpy]
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
     settings:
       base:

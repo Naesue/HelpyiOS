@@ -10,6 +10,9 @@ public enum HelpyError: LocalizedError, Equatable {
     case dayNotPublished
     case dayRowMissing(String)
     case chronoNotComputed(String)
+    case dayNotToday
+    case importanceOutsidePalette(name: String, level: Int)
+    case linkNotForObsidian(String)
     case indexDateUnreadable(field: String, value: String)
     /// An error from Helpy's own code (`HelpyRuntime`), carrying Helpy's message as is.
     case helpyCodeFailed(String)
@@ -39,6 +42,9 @@ public enum HelpyError: LocalizedError, Equatable {
         case .dayNotPublished: return "Helpy n’a pas encore publié la journée : ouvre Obsidian sur l’iPhone."
         case .dayRowMissing(let path): return "La journée de Helpy cite \(path), absent de tasks-index.json."
         case .chronoNotComputed(let name): return "Helpy n’a pas encore compté le chrono de « \(name) » : ouvre Obsidian sur l’iPhone."
+        case .dayNotToday: return "La journée n’est pas à jour : ouvre Obsidian sur l’iPhone."
+        case .importanceOutsidePalette(let name, let level): return "« \(name) » a l’importance \(level), hors de la palette de Helpy (0 à 4)."
+        case .linkNotForObsidian(let link): return "Lien refusé : \(link) n’ouvre pas Obsidian."
         case .indexDateUnreadable(let field, let value): return "tasks-index.json : date illisible dans \(field) : « \(value) »."
         case .helpyCodeFailed(let message): return message
         case .helpyCodePending: return "Le code de Helpy n’a pas répondu : sa promesse est restée en attente."

@@ -3,7 +3,7 @@
 // iPhone runs them in JavaScriptCore. It catches the breaks the Swift tests cannot see,
 // since they use stand-in modules: a renamed registry entry, a new dependency the iPhone
 // does not provide, a changed adapter port, a service Helpy reaches through
-// window.customJS without declaring it. HabitBridge runs as is; TaskBridge runs over
+// window.customJS without declaring it. HabitBridge and TaskFieldBridge run as is; TaskBridge runs over
 // ObsidianApp's shim in a bare context (no console, timers or crypto, like JavaScriptCore).
 // It also compiles the SCSS that Widget/Palette.swift mirrors and names every colour that
 // drifted.
@@ -32,6 +32,7 @@ function marked(file, marker) {
   return swift.match(new RegExp(`// ${marker}_START\\n([\\s\\S]*?)\\n\\s*// ${marker}_END`))[1];
 }
 const bootHabitAction = new Function(`return ${marked("HabitBridge.swift", "BRIDGE")}`)();
+const bootTaskFieldRules = new Function(`return ${marked("TaskFieldBridge.swift", "BRIDGE")}`)();
 const obsidianApp = marked("ObsidianApp.swift", "OBSIDIAN");
 const taskBridge = marked("TaskBridge.swift", "BRIDGE");
 
@@ -375,6 +376,12 @@ const cases = {
     await assert.rejects(action.increment("cards"), /automatique/);
     await assert.rejects(action.increment("yoga"), /inconnue/);
     await assert.rejects(action.increment("reading"), /Note du jour introuvable/);
+  },
+  "a tile's tint is Helpy's importance, a note without one included": async () => {
+    const fields = await bootTaskFieldRules({ read: (path) => readFileSync(join(vault, path), "utf8") });
+    assert.equal(await fields.importance(JSON.stringify({ importance: 3 })), 3);
+    const missing = await fields.importance("{}");
+    assert.ok(Number.isInteger(missing) && missing >= 0 && missing <= 4, `a note without importance: ${missing}, outside Palette.importance`);
   },
   "a start opens Helpy's chrono and moves her task from next to running": async () => {
     const day = dayVault();

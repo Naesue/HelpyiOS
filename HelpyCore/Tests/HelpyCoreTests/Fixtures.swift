@@ -295,6 +295,20 @@ enum Fixtures {
         return (TaskVault(root: root, cacheFolder: try cacheFolder()), root)
     }
 
+    /// Stand-ins for the task registry and `TaskFieldRules` at the paths `TaskFieldBridge` loads.
+    /// A missing importance answers -7, a value no Swift default would give.
+    static let fieldSources: [String: String] = [
+        "_app/CustomJS/src/domain/task/task.registry.js": registry([
+            #"{ name: "taskFieldRulesClass", path: "Fake/TaskFieldRules.js", className: "TaskFieldRules", type: "static", dependencies: [], expose: true }"#,
+        ]),
+        "Fake/TaskFieldRules.js": "class TaskFieldRules { static importance(meta) { return meta.importance ?? -7; } }",
+    ]
+
+    /// A throwaway vault for `TaskFieldBridge`.
+    static func fieldVault() throws -> TaskVault {
+        TaskVault(root: try write(helpySources.merging(fieldSources) { $1 }), cacheFolder: try cacheFolder())
+    }
+
     /// An empty folder outside any vault, as the app group is.
     static func cacheFolder() throws -> URL {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
