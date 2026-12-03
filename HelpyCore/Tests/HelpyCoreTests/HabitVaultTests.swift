@@ -12,6 +12,13 @@ final class HabitVaultTests: XCTestCase {
         XCTAssertEqual(progress.map(\.done), [1, 2, 0])
     }
 
+    /// The habit tile never reads tasks, so a task row it cannot decode leaves it alone.
+    func testProgressReadsItsHabitsWhenATaskRowHasANumericName() throws {
+        let index = Fixtures.index(tasks: Fixtures.dayTasks + [Fixtures.numericNameTask])
+        let (vault, _) = try Fixtures.vault([HabitVault.sidecarPath: index, todayPath: Fixtures.note(habits: ["reading: 1"])])
+        XCTAssertEqual(try vault.progress().map(\.done), [1, 0, 0])
+    }
+
     func testBumpWritesTheValueHelpyComputesAndReturnsTheNewProgress() throws {
         let (vault, root) = try Fixtures.vault([todayPath: Fixtures.note(habits: ["reading: 1"])])
         let progress = try vault.bump("reading")

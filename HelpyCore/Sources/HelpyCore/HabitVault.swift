@@ -34,7 +34,7 @@ public struct HabitVault {
 
     private func progress(of sidecar: Sidecar, from runtime: HelpyRuntime) throws -> [HabitProgress] {
         let counts = try runtime.progress()
-        return try sidecar.definitions.map { definition -> HabitProgress in
+        return try sidecar.decode(Sidecar.HabitSection.self).habits.definitions.map { definition -> HabitProgress in
             guard let done = counts[definition.name] else { throw HelpyError.missingProgress(definition.name) }
             return HabitProgress(definition: definition, done: done)
         }
@@ -44,36 +44,42 @@ public struct HabitVault {
 /// `_app/tasks-index.json`, whose contract is Helpy's `vault/_app/sidecar-schema.md`: the
 /// habit definitions Helpy's code reads through the adapter port, and her day the task tiles
 /// draw (`HelpyDay`). Only schema 2 is understood.
+///
+/// Each reader decodes only its own section, so a task or event row the habit tile never reads
+/// (a `name: 2024` that is a number) cannot turn it red.
 struct Sidecar {
     struct Version: Decodable {
         let schema: Int
     }
 
-    struct Payload: Decodable {
+    struct HabitSection: Decodable {
         struct Habits: Decodable {
             let definitions: [HabitDefinition]
         }
 
+        let habits: Habits
+    }
+
+    struct DayPayload: Decodable {
         let today: String
         let refreshedAt: String
         let tasks: [TaskRow]
         let events: [EventRow]
         /// Absent until Helpy publishes it (`HelpyError.dayNotPublished`).
         let day: DaySection?
-        let habits: Habits
     }
 
     let text: String
-    let payload: Payload
 
-    var definitions: [HabitDefinition] { payload.habits.definitions }
-
-    /// The schema is checked before the shape, since another schema may have another shape.
+    /// The schema is checked before any section, since another schema may have another shape.
     static func read(from files: VaultFiles) throws -> Sidecar {
         let text = try files.read(HabitVault.sidecarPath)
-        let data = Data(text.utf8)
-        let schema = try JSONDecoder().decode(Version.self, from: data).schema
+        let schema = try JSONDecoder().decode(Version.self, from: Data(text.utf8)).schema
         guard schema == 2 else { throw HelpyError.unsupportedSidecarSchema(schema) }
-        return Sidecar(text: text, payload: try JSONDecoder().decode(Payload.self, from: data))
+        return Sidecar(text: text)
+    }
+
+    func decode<Section: Decodable>(_ section: Section.Type) throws -> Section {
+        try JSONDecoder().decode(section, from: Data(text.utf8))
     }
 }

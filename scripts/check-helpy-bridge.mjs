@@ -11,7 +11,8 @@
 // Usage: node scripts/check-helpy-bridge.mjs [path/to/Helpy/vault]   (default ../Helpy/vault)
 //        node --jitless scripts/check-helpy-bridge.mjs --timing [path/to/Helpy/vault]
 //   --timing runs only the budget case: a boot, a start and a refresh over every note of
-//   the vault, without a JIT, as an iOS widget extension runs them.
+//   the vault, without a JIT, as an iOS widget extension runs them, timed, and the V8 heap they
+//   grow as a proxy for the extension's memory (add --expose-gc to collect the baseline first).
 // Notes live in memory; the Helpy checkout is only read.
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
@@ -167,23 +168,19 @@ class MemoryVault {
     return JSON.stringify(notes);
   }
 
-  /// Stands in for Frontmatter.swift (FrontmatterTests): one line per changed key, and a key
-  /// whose value is a list, a map or a block refused, as the iPhone refuses it.
+  /// Records each changed key in the note, only of a kind FrontmatterChange.edit turns into an
+  /// edit. How Frontmatter.swift writes the line, and which lines it refuses, is FrontmatterTests'.
   setFrontmatter(path, changes) {
-    const lines = this.read(path).split("\n");
-    assert.equal(lines[0], "---", `${path}: no frontmatter`);
-    for (const { key, kind, text } of JSON.parse(changes)) {
-      const end = lines.indexOf("---", 1);
-      const at = lines.findIndex((line, i) => i > 0 && i < end && (line === `${key}:` || line.startsWith(`${key}: `)));
-      const next = lines.slice(at + 1, end).find((line) => line.trim());
-      const isOneLine = at < 0 || !(/^([ \t]|-$|- )/.test(next ?? "") || /^[|>[{&*!%@`]/.test(lines[at].slice(key.length + 1).trim()));
-      assert.ok(kind !== "other" && isOneLine, `${path}: ${key} is not a one-line value, which the iPhone does not write`);
-      const line = kind === "null" ? `${key}:` : `${key}: ${kind === "text" ? JSON.stringify(text) : text}`;
-      if (kind === "remove") lines.splice(at, at < 0 ? 0 : 1);
-      else if (at < 0) lines.splice(end, 0, line);
-      else lines[at] = line;
+    const text = this.read(path);
+    const fields = fieldsOf(text);
+    for (const { key, kind, text: value } of JSON.parse(changes)) {
+      if (kind === "remove") delete fields[key];
+      else {
+        assert.ok(Object.hasOwn(FRONTMATTER_VALUES, kind), `${path}: ${key} is a ${kind} value, which Frontmatter.swift does not write`);
+        fields[key] = FRONTMATTER_VALUES[kind](value);
+      }
     }
-    this.write(path, lines.join("\n"));
+    this.write(path, note(fields) + text.slice(text.indexOf("\n---", 4) + 5));
   }
 
   memberMissing(name) {
@@ -234,6 +231,8 @@ const jsyaml = (() => {
 
 const fieldsOf = (text) => jsyaml.load(text.slice(4, text.indexOf("\n---", 4)), { schema: jsyaml.CORE_SCHEMA });
 const note = (fields) => `---\n${Object.entries(fields).map(([key, value]) => `${key}: ${JSON.stringify(value)}`).join("\n")}\n---\n`;
+/// The value each kind of change FrontmatterChange (VaultHost.swift) writes sets; `other` it refuses.
+const FRONTMATTER_VALUES = { text: (value) => value, literal: (value) => JSON.parse(value), null: () => null };
 const localDate = (date) => [date.getFullYear(), date.getMonth() + 1, date.getDate()].map((part) => String(part).padStart(2, "0")).join("-");
 /// The lists of `day` that name the path.
 const listsHolding = (day, path) => Object.keys(day).filter((list) => day[list].some((item) => (item.path ?? item) === path));
@@ -276,7 +275,7 @@ const PALETTE_SOURCES = {
   "Palette.paper": ["colors-semantic", "light-dark($helpy-paper-light, $helpy-paper-dark)"],
   "Palette.ink": ["colors-semantic", "light-dark($helpy-ink-light, $helpy-ink-dark)"],
   "Palette.titleInk": ["tokens-figma.generated", "$neutrals-grey-500"],
-  "Palette.mutedInk": ["colors-semantic", "$helpy-ink-muted-light"],
+  "Palette.mutedInk": ["colors-semantic", "light-dark($helpy-ink-muted-light, $helpy-ink-muted-dark)"],
   "Palette.hairline": ["colors-semantic", "light-dark($helpy-line-light, $helpy-line-dark)"],
   "Palette.nowLine": ["colors-semantic", "$helpy-rose"],
   "Palette.OverduePill.from": ["colors-palette", "map.get($pill-variants, overdue, from)"],
@@ -456,21 +455,67 @@ const cases = {
   },
 };
 
-// A tap must fit in an iOS widget extension, whose JavaScriptCore has no JIT.
+// A tap must fit in an iOS widget extension, whose JavaScriptCore has no JIT, and whose memory
+// iOS caps at about 30 MB for the whole extension: over it, iOS kills the extension, which then
+// writes no failure banner.
 const JITLESS_BUDGET_MS = 5000;
+const HEAP_BUDGET_MB = 30;
+
+/// A MemoryVault that notes the V8 heap at each read and stat, so a tap's highest point is seen.
+class HeapSampledVault extends MemoryVault {
+  peakHeap = 0;
+
+  read(path) {
+    this.#sample();
+    return super.read(path);
+  }
+
+  stat(path) {
+    this.#sample();
+    return super.stat(path);
+  }
+
+  #sample() {
+    this.peakHeap = Math.max(this.peakHeap, process.memoryUsage().heapUsed);
+  }
+}
+
+/// Every note of the vault, and a task of today to start.
+function probeVault(Vault) {
+  const probe = `${helpyExports("domain/task/task.config.js").TASKS_PATH}/00000000-bridge-timing-probe.md`;
+  const memory = new Vault([""], { [probe]: note({ type: "task", name: "Sonde du pont", status: "todo", scheduled: localDate(frozenNow) }) });
+  return { memory, probe };
+}
+
+/// A boot, a start and a refresh, as one tap runs them.
+async function tapProbe({ memory, probe }) {
+  const { bridge } = await bootTasks(memory);
+  await bridge.start(probe);
+  assert.notEqual(await bridge.refresh(), null, "sidecarIndex.refresh() returned null");
+  return memory;
+}
+
+/// How far a tap grows V8's heap above where it starts, in MB. JavaScriptCore's footprint is not
+/// V8's, so this is a proxy for the extension's memory, never its measure.
+async function heapGrowthMB() {
+  globalThis.gc?.();
+  const before = process.memoryUsage().heapUsed;
+  const { peakHeap } = await tapProbe(probeVault(HeapSampledVault));
+  return (Math.max(peakHeap, process.memoryUsage().heapUsed) - before) / 2 ** 20;
+}
+
 const timingCases = {
-  "a boot, a start and a refresh over every note, without a JIT": async () => {
+  "a boot, a start and a refresh over every note, without a JIT, in the extension's memory": async () => {
     assert.ok(process.execArgv.includes("--jitless"), "--timing measures what the iPhone runs: node --jitless scripts/check-helpy-bridge.mjs --timing");
     frozenNow = new RealDate();
-    const probe = `${helpyExports("domain/task/task.config.js").TASKS_PATH}/00000000-bridge-timing-probe.md`;
     const startedAt = performance.now();
-    const memory = new MemoryVault([""], { [probe]: note({ type: "task", name: "Sonde du pont", status: "todo", scheduled: localDate(frozenNow) }) });
-    const { bridge } = await bootTasks(memory);
-    await bridge.start(probe);
-    assert.notEqual(await bridge.refresh(), null, "sidecarIndex.refresh() returned null");
+    await tapProbe(probeVault(MemoryVault));
     const ms = Math.round(performance.now() - startedAt);
+    const heapMB = await heapGrowthMB();
+    const heap = `V8 heap +${heapMB.toFixed(1)} MB at its peak${globalThis.gc ? "" : " (no --expose-gc: the baseline was not collected first)"}, a proxy for JavaScriptCore's`;
     assert.ok(ms < JITLESS_BUDGET_MS, `${ms} ms, over the ${JITLESS_BUDGET_MS} ms budget`);
-    return `${ms} ms, budget ${JITLESS_BUDGET_MS} ms`;
+    assert.ok(heapMB < HEAP_BUDGET_MB, `${heap}, over the extension's ${HEAP_BUDGET_MB} MB`);
+    return `${ms} ms (budget ${JITLESS_BUDGET_MS} ms); ${heap} (budget ${HEAP_BUDGET_MB} MB)`;
   },
 };
 

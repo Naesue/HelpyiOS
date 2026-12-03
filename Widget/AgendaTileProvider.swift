@@ -54,7 +54,10 @@ extension AgendaTile {
     init(day: HelpyDay, fields: TaskFields) throws {
         self.init(
             refreshedAt: day.refreshedAt,
-            blocks: try day.timeline.map { AgendaBlock(item: try AgendaItem($0.item, fields), start: $0.start, end: $0.end, column: $0.column, columnCount: $0.columnCount) },
+            blocks: try day.timeline.map {
+                AgendaBlock(item: try AgendaItem($0.item, fields), start: $0.start, end: $0.end, labelStart: $0.labelStart, labelEnd: $0.labelEnd,
+                            column: $0.column, columnCount: $0.columnCount)
+            },
             late: try day.late.map { AgendaRow(item: .task(try TileTask($0.task, fields)), daysLate: $0.daysLate) },
             noHour: try day.noHour.map { AgendaRow(item: try AgendaItem($0, fields), daysLate: nil) })
     }
@@ -79,6 +82,11 @@ enum AgendaItem {
         }
     }
 
+    var isTask: Bool {
+        if case .task = self { return true }
+        return false
+    }
+
     /// The card's cap and wash: the task's face colour, or the calendar's.
     var colour: Color {
         switch self {
@@ -89,13 +97,21 @@ enum AgendaItem {
 }
 
 /// A block of the timeline, in minutes since midnight, in its column of the `columnCount` its
-/// overlapping blocks share.
+/// overlapping blocks share. `start` and `end` place the block, which Helpy stretches to 25
+/// minutes at least; `labelStart` and `labelEnd` are the minutes the item really spans.
 struct AgendaBlock {
     let item: AgendaItem
     let start: Int
     let end: Int
+    let labelStart: Int
+    let labelEnd: Int
     let column: Int
     let columnCount: Int
+
+    /// « 15:00 – 15:45 ».
+    var rangeText: String {
+        [labelStart, labelEnd].map { String(format: "%02d:%02d", $0 / 60, $0 % 60) }.joined(separator: " – ")
+    }
 }
 
 /// A row of « En retard » (with its days late) or « Sans heure ».

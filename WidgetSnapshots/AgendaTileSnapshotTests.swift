@@ -20,7 +20,7 @@ final class AgendaTileSnapshotTests: XCTestCase {
     }
 
     func block(_ item: AgendaItem, _ start: Int, _ end: Int) -> AgendaBlock {
-        AgendaBlock(item: item, start: start, end: end, column: 0, columnCount: 1)
+        AgendaBlock(item: item, start: start, end: end, labelStart: start, labelEnd: end, column: 0, columnCount: 1)
     }
 
     func render(_ name: String, _ state: TileState<AgendaTile>, at date: Date? = nil, notices: [String] = []) throws {
@@ -63,7 +63,20 @@ final class AgendaTileSnapshotTests: XCTestCase {
         try render("grand-agenda-vraie-journee", .loaded(day), at: morning)
     }
 
-    /// 23:30: the window stops at midnight, nothing is left.
+    /// 16:40: the window starts at 15:40, so 15h is gone; the evening's tasks fold into one card.
+    func testTasksAfterTheWindowFoldIntoACard() throws {
+        let later = Calendar.current.date(bySettingHour: 16, minute: 40, second: 0, of: now)!
+        let day = AgendaTile(
+            refreshedAt: later,
+            blocks: [block(task("Appeler le plombier", level: 2), 17 * 60, 17 * 60 + 45),
+                     block(task("Arroser les plantes", level: 1), 22 * 60 + 40, 23 * 60 + 5),
+                     block(.event(name: "Concert", colour: calendar), 23 * 60, 23 * 60 + 30),
+                     block(task("Préparer le sac", level: 3), 23 * 60 + 15, 23 * 60 + 40)],
+            late: [], noHour: [row("Renvoyer le colis", level: 3)])
+        try render("grand-agenda-plus-tard", .loaded(day), at: later)
+    }
+
+    /// 23:30: the window starts at 22:30 and runs into tomorrow's empty hours.
     func testAnEmptyEvening() throws {
         let evening = Calendar.current.date(bySettingHour: 23, minute: 30, second: 0, of: now)!
         try render("grand-agenda-vide", .loaded(AgendaTile(refreshedAt: evening, blocks: [], late: [], noHour: [])), at: evening)
@@ -73,8 +86,10 @@ final class AgendaTileSnapshotTests: XCTestCase {
     func testOverlappingBlocksAndATapFailure() throws {
         let day = AgendaTile(
             refreshedAt: now,
-            blocks: [AgendaBlock(item: task("Appeler le plombier", level: 2), start: 16 * 60 + 30, end: 17 * 60 + 30, column: 0, columnCount: 2),
-                     AgendaBlock(item: .event(name: "Réunion parents", colour: calendar), start: 17 * 60, end: 18 * 60, column: 1, columnCount: 2)],
+            blocks: [AgendaBlock(item: task("Appeler le plombier", level: 2), start: 16 * 60 + 30, end: 17 * 60 + 30, labelStart: 16 * 60 + 30,
+                                 labelEnd: 17 * 60 + 30, column: 0, columnCount: 2),
+                     AgendaBlock(item: .event(name: "Réunion parents", colour: calendar), start: 17 * 60, end: 18 * 60, labelStart: 17 * 60,
+                                 labelEnd: 18 * 60, column: 1, columnCount: 2)],
             late: [], noHour: [row("Renvoyer le colis", level: 3)])
         try render("grand-agenda-echec-tap", .loaded(day), notices: ["« Renvoyer le colis » : Tâche introuvable"])
     }

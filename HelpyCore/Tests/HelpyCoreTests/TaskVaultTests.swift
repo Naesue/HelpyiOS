@@ -22,8 +22,8 @@ final class TaskVaultTests: XCTestCase {
             NextTask(task: call, start: 570, daysLate: nil),
         ])
         XCTAssertEqual(day.timeline, [
-            TimelineBlock(item: .event(dentist), start: 540, end: 600, column: 0, columnCount: 2),
-            TimelineBlock(item: .task(call), start: 570, end: 600, column: 1, columnCount: 2),
+            TimelineBlock(item: .event(dentist), start: 540, end: 600, labelStart: 540, labelEnd: 600, column: 0, columnCount: 2),
+            TimelineBlock(item: .task(call), start: 570, end: 595, labelStart: 570, labelEnd: 580, column: 1, columnCount: 2),
         ])
         XCTAssertEqual(day.noHour, [.due(file), .task(write)])
         XCTAssertEqual(day.late, [LateTask(task: late, daysLate: 2)])
@@ -64,6 +64,12 @@ final class TaskVaultTests: XCTestCase {
         }
         XCTAssertThrowsError(try readDay(Fixtures.index(tasks: tasks))) {
             XCTAssertEqual($0 as? HelpyError, .indexDateUnreadable(field: "_openStart", value: "ce matin"))
+        }
+    }
+
+    func testATaskRowWithANumericNameFailsLoud() {
+        XCTAssertThrowsError(try readDay(Fixtures.index(tasks: Fixtures.dayTasks + [Fixtures.numericNameTask]))) {
+            XCTAssertTrue($0 is DecodingError, "\($0)")
         }
     }
 

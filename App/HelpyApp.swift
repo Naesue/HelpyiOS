@@ -1,7 +1,6 @@
 import HelpyCore
 import Observation
 import SwiftUI
-import UIKit
 import UniformTypeIdentifiers
 import WidgetKit
 
@@ -39,7 +38,6 @@ struct VaultScreen: View {
             .navigationTitle("Helpy")
             .fileImporter(isPresented: $isPicking, allowedContentTypes: [.folder]) { model.choose($0) }
             .onChange(of: scenePhase, initial: true) { if scenePhase == .active { model.reload() } }
-            .onOpenURL { model.forward($0) }
         }
     }
 }
@@ -93,15 +91,6 @@ final class VaultScreenModel {
 
     func reload() {
         refresh(Self.currentProgress)
-    }
-
-    /// A task tile's link: Obsidian opens the task, since a widget cannot open `obsidian://` itself.
-    func forward(_ link: URL) {
-        do {
-            UIApplication.shared.open(try ObsidianLink(forwardedBy: link).url)
-        } catch {
-            failure = HelpyError.describe(error)
-        }
     }
 
     private static func currentProgress() throws -> [HabitProgress] {

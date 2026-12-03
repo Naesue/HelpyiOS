@@ -44,8 +44,12 @@ public enum DayItem: Equatable, Sendable {
 /// A block of the Agenda's grid. Minutes count from local midnight of `HelpyDay.today`.
 public struct TimelineBlock: Equatable, Sendable {
     public let item: DayItem
+    /// The drawn block, which Helpy stretches to 25 minutes at least.
     public let start: Int
     public let end: Int
+    /// The minutes the item really spans, cut at midnight: what its label shows.
+    public let labelStart: Int
+    public let labelEnd: Int
     /// Its column among the `columnCount` its overlapping blocks share.
     public let column: Int
     public let columnCount: Int
@@ -72,7 +76,7 @@ public struct LateTask: Equatable, Sendable {
 }
 
 extension HelpyDay {
-    init(_ payload: Sidecar.Payload) throws {
+    init(_ payload: Sidecar.DayPayload) throws {
         guard let day = payload.day else { throw HelpyError.dayNotPublished }
         let rows = DayRows(tasks: payload.tasks, events: payload.events)
         today = payload.today
@@ -80,7 +84,8 @@ extension HelpyDay {
         running = try day.running.map { try rows.running($0) }
         next = try day.next.map { NextTask(task: try rows.task($0.path), start: $0.start, daysLate: $0.daysLate) }
         timeline = try day.timeline.map {
-            TimelineBlock(item: try rows.item($0.kind, $0.path), start: $0.start, end: $0.end, column: $0.col, columnCount: $0.n)
+            TimelineBlock(item: try rows.item($0.kind, $0.path), start: $0.start, end: $0.end, labelStart: $0.labelStart, labelEnd: $0.labelEnd,
+                          column: $0.col, columnCount: $0.n)
         }
         noHour = try day.noHour.map { try rows.item($0.kind, $0.path) }
         late = try day.late.map { LateTask(task: try rows.task($0.path), daysLate: $0.daysLate) }
@@ -171,6 +176,8 @@ struct DaySection: Decodable {
         let kind: Kind
         let start: Int
         let end: Int
+        let labelStart: Int
+        let labelEnd: Int
         let col: Int
         let n: Int
     }

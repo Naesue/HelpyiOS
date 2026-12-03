@@ -90,7 +90,7 @@ struct TileTask {
     let level: Int
 
     var colours: Palette.Importance { Palette.importance[level] }
-    var link: URL { ObsidianLink.task(at: path).widgetURL }
+    var link: URL { ObsidianLink.task(at: path).url }
 }
 
 /// What the small tile shows: the chrono started last, else the suggestion of Helpy's picker list.

@@ -1,6 +1,18 @@
 import AppIntents
 import HelpyCore
+import SwiftUI
 import WidgetKit
+
+/// A task's title, or the « + »: the system opens the `obsidian://` link itself. A widget `Link`
+/// or `widgetURL` only reaches the widget's own app, which opened first and then Obsidian.
+struct ObsidianButton<Label: View>: View {
+    let url: URL
+    @ViewBuilder let label: () -> Label
+
+    var body: some View {
+        Button(intent: OpenURLIntent(url)) { label() }.buttonStyle(.plain)
+    }
+}
 
 /// The task tiles' taps. Each runs inside the widget: Helpy's own action over the vault, then
 /// Helpy's refresh (`TaskVault`), and the tiles redraw from what Helpy published. A failure is
@@ -8,9 +20,13 @@ import WidgetKit
 enum TaskTap {
     static let kinds = [SmallTaskWidget.kind, AgendaWidget.kind]
 
-    static func run(_ name: String, _ work: (SharedContainer, TaskVault) throws -> Void) throws {
+    static func run(_ name: String, _ work: (TaskVault) throws -> Void) throws {
         let container = try SharedContainer.current()
-        try container.recordTaskTap(of: name) { try container.withTaskVault { try work(container, $0) } }
+        try container.recordTaskTap(of: name) { try container.withTaskVault(work) }
+        reloadTiles()
+    }
+
+    static func reloadTiles() {
         for kind in kinds { WidgetCenter.shared.reloadTimelines(ofKind: kind) }
     }
 }
@@ -31,7 +47,7 @@ struct StartTaskIntent: AppIntent {
     }
 
     func perform() async throws -> some IntentResult {
-        try TaskTap.run(taskName) { _ = try $1.start(path) }
+        try TaskTap.run(taskName) { try $0.start(path) }
         return .result()
     }
 }
@@ -52,7 +68,7 @@ struct StopTaskIntent: AppIntent {
     }
 
     func perform() async throws -> some IntentResult {
-        try TaskTap.run(taskName) { _ = try $1.stop(path) }
+        try TaskTap.run(taskName) { try $0.stop(path) }
         return .result()
     }
 }
@@ -73,18 +89,21 @@ struct CompleteTaskIntent: AppIntent {
     }
 
     func perform() async throws -> some IntentResult {
-        try TaskTap.run(taskName) { _ = try $1.complete(path) }
+        try TaskTap.run(taskName) { try $0.complete(path) }
         return .result()
     }
 }
 
-/// « Autre tâche »: the small tile shows the next task of Helpy's list, in place.
+/// « Autre tâche »: the small tile shows the next task of Helpy's list, in place. It runs none of
+/// Helpy's actions, so it leaves the banner of a tap that failed: only a Helpy action clears it.
 struct NextSuggestionIntent: AppIntent {
     static let title: LocalizedStringResource = "Autre tâche"
     static let isDiscoverable = false
 
     func perform() async throws -> some IntentResult {
-        try TaskTap.run("Autre tâche") { container, vault in try container.showNextSuggestion(in: vault.day()) }
+        let container = try SharedContainer.current()
+        defer { TaskTap.reloadTiles() }
+        try container.withTaskVault { try container.showNextSuggestion(in: $0.day()) }
         return .result()
     }
 }

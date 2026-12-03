@@ -12,11 +12,14 @@ public enum HelpyError: LocalizedError, Equatable {
     case chronoNotComputed(String)
     case dayNotToday
     case importanceOutsidePalette(name: String, level: Int)
-    case linkNotForObsidian(String)
     case eventColourUnreadable(name: String, value: String?)
     case indexDateUnreadable(field: String, value: String)
     /// An error from Helpy's own code (`HelpyRuntime`), carrying Helpy's message as is.
     case helpyCodeFailed(String)
+    /// The same, as it reaches her, with the date of the Helpy build that failed (`HelpyBuild`).
+    case helpyCodeFailedInBuild(String, built: String)
+    case helpyCodeFailedInUnknownBuild(String, detail: String)
+    case buildDateUnreadable(String)
     case helpyCodePending
     case indexNotRewritten
     case missingProgress(String)
@@ -45,11 +48,15 @@ public enum HelpyError: LocalizedError, Equatable {
         case .chronoNotComputed(let name): return "Helpy n’a pas encore compté le chrono de « \(name) » : ouvre Obsidian sur l’iPhone."
         case .dayNotToday: return "La journée n’est pas à jour : ouvre Obsidian sur l’iPhone."
         case .importanceOutsidePalette(let name, let level): return "« \(name) » a l’importance \(level), hors de la palette de Helpy (0 à 4)."
-        case .linkNotForObsidian(let link): return "Lien refusé : \(link) n’ouvre pas Obsidian."
         case .eventColourUnreadable(let name, let value):
             return "L’évènement « \(name) » n’a pas de couleur d’agenda lisible (_calendarColor : \(value ?? "absent"))."
         case .indexDateUnreadable(let field, let value): return "tasks-index.json : date illisible dans \(field) : « \(value) »."
         case .helpyCodeFailed(let message): return message
+        case .helpyCodeFailedInBuild(let message, let built):
+            return "\(message) · Code de Helpy sur cet iPhone : \(built). S’il est ancien, ouvre Obsidian pour le synchroniser."
+        case .helpyCodeFailedInUnknownBuild(let message, let detail):
+            return "\(message) · Date du code de Helpy sur cet iPhone inconnue : \(HelpyBuild.manifestPath) illisible (\(detail))."
+        case .buildDateUnreadable(let value): return "« generated » n’est pas une date : « \(value) »"
         case .helpyCodePending: return "Le code de Helpy n’a pas répondu : sa promesse est restée en attente."
         case .indexNotRewritten: return "Helpy refuse d’écrire tasks-index.json sur cet appareil : sidecarIndex.refresh() a rendu null."
         case .missingProgress(let name): return "Helpy n’a pas compté « \(name) »."

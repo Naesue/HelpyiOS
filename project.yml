@@ -1,8 +1,9 @@
 name: Helpy
 options:
   bundleIdPrefix: io.github.naesue
+  # iOS 18 for `OpenURLIntent`, which opens Obsidian from a tile without the Helpy app.
   deploymentTarget:
-    iOS: "17.0"
+    iOS: "18.0"
 packages:
   HelpyCore:
     path: HelpyCore
@@ -29,10 +30,6 @@ targets:
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         UILaunchScreen: {}
-        # The task tiles' links (`helpy://obsidian?url=…`), which the app forwards to Obsidian.
-        CFBundleURLTypes:
-          - CFBundleURLName: io.github.naesue.helpy
-            CFBundleURLSchemes: [helpy]
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
     settings:
       base:

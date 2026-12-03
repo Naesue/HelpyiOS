@@ -14,6 +14,6 @@ public struct TaskVault {
     }
 
     public func day() throws -> HelpyDay {
-        try HelpyDay(Sidecar.read(from: files).payload)
+        try HelpyDay(Sidecar.read(from: files).decode(Sidecar.DayPayload.self))
     }
 }

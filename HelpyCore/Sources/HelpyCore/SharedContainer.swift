@@ -48,13 +48,14 @@ public struct SharedContainer {
         try withVaultRoot { try body(TaskVault(root: $0, cacheFolder: url)) }
     }
 
+    /// Every vault access of the app and the widgets, so each failure of Helpy's code names its build.
     private func withVaultRoot<T>(_ body: (URL) throws -> T) throws -> T {
         guard FileManager.default.fileExists(atPath: bookmarkURL.path) else { throw HelpyError.vaultNotChosen }
         var isStale = false
         let folder = try URL(resolvingBookmarkData: Data(contentsOf: bookmarkURL), bookmarkDataIsStale: &isStale)
         return try Self.withAccess(to: folder) { root in
             if isStale { try root.bookmarkData().write(to: bookmarkURL, options: .atomic) }
-            return try body(root)
+            return try HelpyBuild.dating(failuresIn: VaultFiles(root: root)) { try body(root) }
         }
     }
 

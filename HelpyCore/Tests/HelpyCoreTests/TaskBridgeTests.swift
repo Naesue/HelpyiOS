@@ -19,9 +19,10 @@ final class TaskBridgeTests: XCTestCase {
         XCTAssertEqual(context.evaluateScript("bootstrapped.registryPaths")?.toArray() as? [String], Fixtures.taskRegistryPaths)
     }
 
-    func testAStartRunsHelpysActionAndReturnsTheDayHelpyRepublished() throws {
+    func testAStartRunsHelpysActionAndHelpyRepublishesTheDay() throws {
         let (vault, root) = try Fixtures.taskBridgeVault([path: Self.task])
-        XCTAssertEqual(try vault.start(path).today, "2026-12-04")
+        try vault.start(path)
+        XCTAssertEqual(try vault.day().today, "2026-12-04")
         let note = try onDisk(root)
         let uuid = "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"
         XCTAssertNotNil(note.range(of: #"^---\ntype: task\nstatus: doing\nstarted: "?2\d{3}-\d\d-\d\dT[^\n]+\nchrono: "?\#(uuid)"?\n---\nBody\n$"#, options: .regularExpression), note)
@@ -30,9 +31,9 @@ final class TaskBridgeTests: XCTestCase {
 
     func testStopAndCompleteRunTheirOwnAction() throws {
         let (vault, root) = try Fixtures.taskBridgeVault([path: Self.task])
-        _ = try vault.complete(path)
+        try vault.complete(path)
         XCTAssertTrue(try onDisk(root).contains("\nstatus: done\n"))
-        _ = try vault.stop(path)
+        try vault.stop(path)
         XCTAssertTrue(try onDisk(root).contains("\nstatus: todo\n"))
     }
 

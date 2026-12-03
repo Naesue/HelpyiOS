@@ -32,6 +32,9 @@ enum Fixtures {
         ["path": "Tâches/late.md", "basename": "late", "name": "Rendre", "importance": 4, "status": "todo", "due": "2026-12-01"],
     ]
 
+    /// A note whose `name: 2024` YAML reads as a number, spread as is into its row.
+    static let numericNameTask: [String: Any] = ["path": "Tâches/2024.md", "basename": "2024", "name": 2024, "status": "todo"]
+
     static let dayEvents: [[String: Any]] = [
         ["path": "Calendrier/dentiste.md", "basename": "dentiste", "name": "Dentiste", "start": "2026-12-03", "_calendarColor": "#039be5"],
     ]
@@ -39,8 +42,9 @@ enum Fixtures {
     /// Lists in an order no Swift sort would give, so a test can tell Helpy's order is kept.
     static let day: [String: Any] = [
         "timeline": [
-            ["path": "Calendrier/dentiste.md", "kind": "event", "start": 540, "end": 600, "col": 0, "n": 2],
-            ["path": "Tâches/call.md", "kind": "task", "start": 570, "end": 600, "col": 1, "n": 2],
+            ["path": "Calendrier/dentiste.md", "kind": "event", "start": 540, "end": 600, "labelStart": 540, "labelEnd": 600, "col": 0, "n": 2],
+            // Ten minutes, drawn as Helpy's 25.
+            ["path": "Tâches/call.md", "kind": "task", "start": 570, "end": 595, "labelStart": 570, "labelEnd": 580, "col": 1, "n": 2],
         ] as [[String: Any]],
         "noHour": [["path": "Tâches/file.md", "kind": "due"], ["path": "Tâches/write.md", "kind": "task"]],
         "late": [["path": "Tâches/late.md", "daysLate": 2]] as [[String: Any]],

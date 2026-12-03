@@ -16,7 +16,6 @@ struct SmallTaskTileView: View {
         case .loaded(let tile):
             TileBody(tile: tile, date: entry.date, notice: entry.notices.isEmpty ? nil : entry.notices.joined(separator: " · "))
                 .padding(16)
-                .widgetURL(tile.task?.link)
         }
     }
 
@@ -49,7 +48,8 @@ struct Tint: View {
 /// Inks on a tint, the same in both themes.
 enum TintInk {
     static let title = Palette.titleInk
-    static let muted = Palette.mutedInk
+    /// The light theme's muted ink, since the tint stays light.
+    static let muted = Color(uiColor: UIColor(Palette.mutedInk).resolvedColor(with: UITraitCollection(userInterfaceStyle: .light)))
     static let hairline = Palette.titleInk.opacity(0.2)
     static let soft = Color.white.opacity(0.7)
     static let onButton = Color.white
@@ -87,10 +87,12 @@ private struct RunningTile: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            Text(task.name)
-                .font(HelpyFont.bold.size(14)).foregroundStyle(TintInk.title)
-                .lineLimit(2).multilineTextAlignment(.center)
-                .padding(.horizontal, othersRunning > 0 ? 18 : 0)
+            ObsidianButton(url: task.link) {
+                Text(task.name)
+                    .font(HelpyFont.bold.size(14)).foregroundStyle(TintInk.title)
+                    .lineLimit(2).multilineTextAlignment(.center)
+            }
+            .padding(.horizontal, othersRunning > 0 ? 18 : 0)
             Spacer(minLength: 4)
             if let notice {
                 FailureText(text: notice)
@@ -139,10 +141,12 @@ private struct SuggestedTile: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(task.name)
-                .font(HelpyFont.bold.size(15)).foregroundStyle(TintInk.title)
-                .lineLimit(2).multilineTextAlignment(.leading)
-                .fixedSize(horizontal: false, vertical: true)
+            ObsidianButton(url: task.link) {
+                Text(task.name)
+                    .font(HelpyFont.bold.size(15)).foregroundStyle(TintInk.title)
+                    .lineLimit(2).multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             if let notice {
                 FailureText(text: notice).padding(.vertical, 6)
             } else {

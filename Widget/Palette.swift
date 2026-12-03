@@ -32,9 +32,8 @@ enum Palette {
     /// A task's title on its importance tint, which stays light: `$neutrals-grey-500`
     /// (`settings/_tokens-figma.generated.scss`), as on Helpy's `.task-item`.
     static let titleInk = Color(hex: 0x463C77)
-    /// Secondary ink: `$helpy-ink-muted-light`. Helpy's dark side is the theme's `--text-muted`,
-    /// which no SCSS file holds.
-    static let mutedInk = Color(hex: 0x5C5779)
+    /// Secondary ink: `$helpy-ink-muted-light` / `$helpy-ink-muted-dark`.
+    static let mutedInk = Color(light: 0x5C5779, dark: 0xA79CB0)
     /// The line between a card and the paper: `$helpy-line-light` / `$helpy-line-dark`.
     static let hairline = Color(light: 0xDDD5C4, dark: 0x3D382E)
     /// The agenda's now line: `$helpy-rose`.

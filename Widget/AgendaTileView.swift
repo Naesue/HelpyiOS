@@ -19,7 +19,7 @@ struct AgendaTileView: View {
                     FailureText(text: entry.notices.joined(separator: " · ")).frame(height: 28).padding(.top, 6)
                 }
                 HStack(alignment: .top, spacing: 12) {
-                    AgendaTimeline(blocks: tile.blocks, now: entry.date)
+                    AgendaTimeline(blocks: tile.blocks, window: TimelineWindow(now: entry.date))
                     AgendaList(late: tile.late, noHour: tile.noHour)
                 }
                 .padding(.top, 10)
@@ -29,11 +29,10 @@ struct AgendaTileView: View {
     }
 }
 
-/// Inks on the paper. Helpy has no muted ink for its dark paper (its dark side is the theme's
-/// `--text-muted`), so secondary text takes the plain ink there.
+/// Inks on the paper, which follows the theme.
 enum PaperInk {
     static let title = Color(light: Palette.titleInk, dark: Palette.ink)
-    static let muted = Color(light: Palette.mutedInk, dark: Palette.ink)
+    static let muted = Palette.mutedInk
     /// `$helpy-rose`, Helpy's overdue colour.
     static let late = Palette.nowLine
 }
@@ -48,7 +47,7 @@ private struct AgendaHeader: View {
             Text(Self.date.string(from: now)).font(HelpyFont.bold.size(15)).foregroundStyle(PaperInk.title).lineLimit(1)
             Spacer(minLength: 4)
             Text("à jour \(HourText.of(refreshedAt))").font(HelpyFont.text.size(12)).foregroundStyle(PaperInk.muted).fixedSize()
-            Link(destination: ObsidianLink.newTask.widgetURL) {
+            ObsidianButton(url: ObsidianLink.newTask.url) {
                 Image(systemName: "plus").font(.system(size: 11, weight: .bold)).foregroundStyle(PaperInk.title)
                     .frame(width: 26, height: 26)
                     .overlay(Circle().strokeBorder(PaperInk.title, lineWidth: 1.5))
@@ -66,34 +65,94 @@ private struct AgendaHeader: View {
     }()
 }
 
-/// The hour before now and six more: hour labels in Fraunces, a hairline each hour, Helpy's blocks
-/// where Helpy placed them, and the rose now line.
+/// The timeline, then a card for her timed tasks that start after it.
 private struct AgendaTimeline: View {
     let blocks: [AgendaBlock]
-    let now: Date
+    let window: TimelineWindow
+
+    var body: some View {
+        VStack(spacing: 6) {
+            TimelineGrid(blocks: blocks, window: window)
+            if let later = LaterTasks(blocks: blocks, after: window) { LaterTasksCard(later: later) }
+        }
+    }
+}
+
+/// Hour labels in Fraunces, a hairline each whole hour, Helpy's blocks where Helpy placed them,
+/// and the rose now line.
+private struct TimelineGrid: View {
+    let blocks: [AgendaBlock]
+    let window: TimelineWindow
 
     var body: some View {
         GeometryReader { space in
-            let scale = TimelineScale(now: now, size: space.size)
+            let scale = TimelineScale(window: window, size: space.size)
             ZStack(alignment: .topLeading) {
-                ForEach(scale.hours, id: \.self) { HourMark(hour: $0, scale: scale) }
+                ForEach(window.hours, id: \.self) { HourMark(hour: $0, scale: scale) }
                 ForEach(blocks.indices, id: \.self) { index in
                     let frame = scale.frame(of: blocks[index])
-                    BlockCard(block: blocks[index], isPast: blocks[index].end <= scale.nowMinutes)
+                    BlockCard(block: blocks[index], isPast: blocks[index].end <= window.nowMinutes)
                         .frame(width: frame.width, height: frame.height)
                         .offset(x: frame.minX, y: frame.minY)
                 }
-                NowLine(width: scale.width - TimelineScale.gutter).offset(x: TimelineScale.gutter, y: scale.y(scale.nowMinutes) - NowLine.dot / 2)
+                NowLine(width: scale.width - TimelineScale.gutter).offset(x: TimelineScale.gutter, y: scale.y(window.nowMinutes) - NowLine.dot / 2)
             }
         }
         .clipped()
     }
 }
 
-/// Where a minute of today sits in the column. The window starts the hour before now, and stays
-/// inside today.
-struct TimelineScale {
+/// The minutes the timeline shows: from an hour before now (midnight at the earliest), `span`
+/// hours on. Past midnight the hours are tomorrow's and stay empty.
+struct TimelineWindow {
     static let span = 6
+
+    let nowMinutes: Int
+    let firstMinute: Int
+
+    init(now: Date) {
+        let clock = Calendar.current.dateComponents([.hour, .minute], from: now)
+        nowMinutes = clock.hour! * 60 + clock.minute!
+        firstMinute = max(nowMinutes - 60, 0)
+    }
+
+    var endMinute: Int { firstMinute + Self.span * 60 }
+
+    /// The whole hours inside the window, where the grid draws its lines.
+    var hours: [Int] { Array(((firstMinute + 59) / 60)...(endMinute / 60)) }
+}
+
+/// « +1 tâche à 16h30 », « +3 tâches dès 16h30 »: her timed tasks of today that start after the
+/// window, with the colour of the first of them.
+struct LaterTasks {
+    let count: Int
+    let firstStart: Int
+    let colour: Color
+
+    /// Nil when none starts after the window.
+    init?(blocks: [AgendaBlock], after window: TimelineWindow) {
+        let later = blocks.filter { $0.item.isTask && $0.labelStart >= window.endMinute }
+        guard let first = later.min(by: { $0.labelStart < $1.labelStart }) else { return nil }
+        count = later.count
+        firstStart = first.labelStart
+        colour = first.item.colour
+    }
+
+    var text: String {
+        count == 1 ? "+1 tâche à \(HourLabel.of(firstStart))" : "+\(count) tâches dès \(HourLabel.of(firstStart))"
+    }
+}
+
+/// « 16h », « 16h30 », as the timeline's hour labels write them.
+enum HourLabel {
+    static func of(_ minutes: Int) -> String {
+        let (hour, minute) = minutes.quotientAndRemainder(dividingBy: 60)
+        return minute == 0 ? "\(hour % 24)h" : "\(hour % 24)h\(String(format: "%02d", minute))"
+    }
+}
+
+/// Where a minute of today sits in the column.
+struct TimelineScale {
     static let top: CGFloat = 6
     static let bottom: CGFloat = 8
     /// Left of the grid: the hour labels.
@@ -102,23 +161,18 @@ struct TimelineScale {
     static let blockInset: CGFloat = 38
     static let columnGap: CGFloat = 2
 
-    let firstHour: Int
-    let nowMinutes: Int
+    let window: TimelineWindow
     let hourHeight: CGFloat
     let width: CGFloat
 
-    init(now: Date, size: CGSize) {
-        let clock = Calendar.current.dateComponents([.hour, .minute], from: now)
-        nowMinutes = clock.hour! * 60 + clock.minute!
-        firstHour = min(max(clock.hour! - 1, 0), 24 - Self.span)
-        hourHeight = (size.height - Self.top - Self.bottom) / CGFloat(Self.span)
+    init(window: TimelineWindow, size: CGSize) {
+        self.window = window
+        hourHeight = (size.height - Self.top - Self.bottom) / CGFloat(TimelineWindow.span)
         width = size.width
     }
 
-    var hours: [Int] { Array(firstHour...firstHour + Self.span) }
-
     func y(_ minutes: Int) -> CGFloat {
-        Self.top + CGFloat(minutes - firstHour * 60) * hourHeight / 60
+        Self.top + CGFloat(minutes - window.firstMinute) * hourHeight / 60
     }
 
     /// A block between its minutes, a point clear of the hour lines, in its column.
@@ -137,7 +191,7 @@ private struct HourMark: View {
 
     var body: some View {
         let y = scale.y(hour * 60)
-        Text("\(hour % 24)h").font(HelpyFont.hour.size(11)).monospacedDigit().foregroundStyle(PaperInk.muted)
+        Text(HourLabel.of(hour * 60)).font(HelpyFont.hour.size(11)).monospacedDigit().foregroundStyle(PaperInk.muted)
             .frame(width: 24, height: 12, alignment: .trailing)
             .offset(y: y - 6)
         Rectangle().fill(Palette.hairline)
@@ -159,9 +213,9 @@ private struct NowLine: View {
     }
 }
 
-/// A timed task (ring and title) or event (title and start), faded once it has ended. A short
-/// block shows the top of its title, cut by the card. An event shows its start only: Helpy
-/// stretches a short block to 25 minutes, so its end would be wrong.
+/// A timed task (ring and title) or event (title and hours), faded once it has ended. A short
+/// block shows the top of its title, cut by the card. An event's hours are the ones it really
+/// spans, never its block, which Helpy stretches to 25 minutes.
 private struct BlockCard: View {
     let block: AgendaBlock
     let isPast: Bool
@@ -171,7 +225,7 @@ private struct BlockCard: View {
             switch block.item {
             case .task(let task):
                 RingButton(task: task, size: 15).padding(.top, 1)
-                Link(destination: task.link) {
+                ObsidianButton(url: task.link) {
                     Text(task.name).font(HelpyFont.bold.size(12.5)).foregroundStyle(PaperInk.title)
                         .lineLimit(2).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -179,7 +233,7 @@ private struct BlockCard: View {
             case .event(let name, _):
                 VStack(alignment: .leading, spacing: 0) {
                     Text(name).font(HelpyFont.bold.size(12.5)).foregroundStyle(PaperInk.title).lineLimit(1)
-                    Text(String(format: "%02d:%02d", block.start / 60, block.start % 60))
+                    Text(block.rangeText)
                         .font(HelpyFont.hour.size(11)).monospacedDigit().foregroundStyle(PaperInk.muted)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -189,6 +243,19 @@ private struct BlockCard: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .carnetCard(block.item.colour)
         .opacity(isPast ? 0.5 : 1)
+    }
+}
+
+/// « +3 tâches dès 21h30 », a pale Carnet row under the timeline, in line with its blocks.
+private struct LaterTasksCard: View {
+    let later: LaterTasks
+
+    var body: some View {
+        Text(later.text).font(HelpyFont.text.size(12)).foregroundStyle(PaperInk.muted).lineLimit(1).minimumScaleFactor(0.8)
+            .padding(EdgeInsets(top: 4, leading: 10, bottom: 4, trailing: 6))
+            .frame(maxWidth: .infinity, minHeight: 26, alignment: .leading)
+            .carnetCard(later.colour)
+            .padding(.leading, TimelineScale.blockInset)
     }
 }
 
@@ -278,7 +345,7 @@ private struct AgendaListRow: View {
             switch row.item {
             case .task(let task):
                 RingButton(task: task, size: 20)
-                Link(destination: task.link) { title }
+                ObsidianButton(url: task.link) { title }
                 lateness
                 StartButton(task: task)
             case .event:

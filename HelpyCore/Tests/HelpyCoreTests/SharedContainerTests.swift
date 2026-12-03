@@ -28,6 +28,14 @@ final class SharedContainerTests: XCTestCase {
         XCTAssertEqual(try container.suggestionIndex(for: try day("2026-12-04")), 0)
     }
 
+    /// « Autre tâche » runs none of Helpy's actions, so the banner of a tap that failed stays.
+    func testAutreTacheLeavesTheFailureOfATap() throws {
+        let container = try container()
+        try container.recordTaskTap(of: "Écrire") { throw HelpyError.indexNotRewritten }
+        try container.showNextSuggestion(in: try day())
+        XCTAssertEqual(try container.lastTaskTapFailure(), "« Écrire » : \(HelpyError.indexNotRewritten.message)")
+    }
+
     func testATaskFailureIsKeptApartFromHabitTaps() throws {
         let container = try container()
         try container.recordTaskTap(of: "Écrire") { throw HelpyError.indexNotRewritten }
