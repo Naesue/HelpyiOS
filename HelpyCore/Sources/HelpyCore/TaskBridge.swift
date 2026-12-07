@@ -2,68 +2,30 @@ import Foundation
 import JavaScriptCore
 import os
 
-/// The script that boots Helpy's own `taskChronoActions` and `sidecarIndex` from the vault's
-/// sources, over the iPhone's side of Obsidian (`ObsidianApp`).
+/// The script that boots Helpy's own start, stop, done and index refresh from the vault's
+/// `_app/helpy-ios-bridge.js`, the bundle Helpy builds for JavaScriptCore, over the iPhone's
+/// side of Obsidian (`ObsidianApp`).
 ///
-/// Helpy's `ComponentLoader` evaluates each file, and Helpy's `DependencyContainer` reads the
-/// shared, task, sidecar, calendar, habit and agenda registries and builds what the two services
-/// need (`bootstrapFor`). The script knows the system file paths, those registries and the names
-/// it asks for, never how Helpy builds a service, and never a rule: start, stop, done, the time
-/// entries and the index are Helpy's. `scripts/check-helpy-bridge.mjs` runs it against a Helpy
-/// checkout.
+/// It gives Helpy's code what Obsidian's runtime would (a console and random UUIDs), evaluates
+/// the bundle and asks `HelpyIOSBridge.createTaskBridge` for the four calls. Helpy wires them
+/// with the same composition root Obsidian boots. The script knows the bundle's path and the
+/// function's name, never how Helpy builds a service, and never a rule: start, stop, done, the
+/// time entries and the index are Helpy's. `scripts/check-helpy-bridge.mjs` runs it against a
+/// Helpy checkout.
 struct TaskBridge {
     static let source = #"""
     // BRIDGE_START
     (async function bootTaskActions(obsidian, platform) {
-      const SYSTEM = "_app/CustomJS/src/system";
-      const REGISTRY_PATHS = [
-        `${SYSTEM}/shared.registry.js`,
-        "_app/CustomJS/src/domain/task/task.registry.js",
-        "_app/CustomJS/src/services/actions/sidecar/sidecar.registry.js",
-        "_app/CustomJS/src/domain/calendar/calendar.registry.js",
-        "_app/CustomJS/src/domain/habit/habit.registry.js",
-        "_app/CustomJS/src/domain/agenda/agenda.registry.js",
-      ];
-      // TaskRules, TaskDateRules and Formatting reach these through window.customJS without a
-      // registry dependency, so bootstrapFor would not build them for the two services.
-      const REACHED_UNDECLARED = ["taskSort", "taskFilter", "taskGraphRulesClass", "dateParser", "formatConfig", "nameResolver", "phoneFormatter"];
-
-      // What Obsidian's own runtime gives Helpy's code: a log, a console and random UUIDs.
       const text = (part) => (part instanceof Error ? part.message : String(part));
-      const logger = (name) => Object.fromEntries(["debug", "info", "warn", "error"].map((level) =>
-        [level, (...parts) => platform.log(level, name, parts.map(text).join(" "))]));
-      const consoleLog = logger("console");
+      const consoleLog = Object.fromEntries(["debug", "info", "warn", "error"].map((level) =>
+        [level, (...parts) => platform.log(level, "console", parts.map(text).join(" "))]));
       globalThis.console = { ...consoleLog, log: consoleLog.info };
       globalThis.crypto = { randomUUID: () => platform.randomUUID() };
-      globalThis.window = globalThis;
-      window.customJS = {};
-      globalThis.app = obsidian.app;
-      globalThis.require = obsidian.require;
 
-      // Same evaluation as Helpy's BootContainer.
-      const loaderSource = await app.vault.adapter.read(`${SYSTEM}/ComponentLoader.js`);
-      const cleaned = loaderSource.replace(/\/\/ EXPORTS_START[\s\S]*?\/\/ EXPORTS_END/g, "");
-      const loader = new (new Function(`${cleaned}; return ComponentLoader;`)())();
-      const ServiceRegistry = await loader.load(`${SYSTEM}/ServiceRegistry.js`, "ServiceRegistry");
-      const DependencyContainer = await loader.load(`${SYSTEM}/DependencyContainer.js`, "DependencyContainer");
-      const container = new DependencyContainer(loader, { createLogger: logger }, new ServiceRegistry());
-      await container.bootstrapFor(["taskChronoActions", "sidecarIndex", ...REACHED_UNDECLARED], REGISTRY_PATHS, {});
-      // As Helpy's BootContainer, then Index: the adapter gets `app`, and every exposed
-      // service is built on its first use.
-      container.get("obsidianAdapter").initialize(app);
-      for (const name of container.getExposedServiceNames()) {
-        Object.defineProperty(window.customJS, name, { get: () => container.get(name), configurable: true });
-      }
-
-      const actions = container.get("taskChronoActions");
-      const sidecarIndex = container.get("sidecarIndex");
-      const now = () => container.get("dateArithmetic").nowIso();
-      return {
-        start: async (path) => actions.start(path, now()),
-        stop: async (path) => actions.stop(path),
-        complete: async (path) => actions.complete(path, now()),
-        refresh: async () => sidecarIndex.refresh(),
-      };
+      // As a script, so the bundle's `var HelpyIOSBridge` is a global: ObsidianApp parses
+      // frontmatter with its `yaml`.
+      (0, eval)(await obsidian.app.vault.adapter.read("_app/helpy-ios-bridge.js"));
+      return HelpyIOSBridge.createTaskBridge(obsidian, platform);
     })
     // BRIDGE_END
     """#

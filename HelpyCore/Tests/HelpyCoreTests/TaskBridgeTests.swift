@@ -1,8 +1,8 @@
 import XCTest
 @testable import HelpyCore
 
-/// The task bridge to Helpy's code, run on stand-in modules (`Fixtures.taskSources`): what it
-/// asks Helpy's container for, what it supplies, and how a failure comes back. Helpy's own
+/// The task bridge to Helpy's code, run on a stand-in bundle (`Fixtures.bridge`): that it loads
+/// the vault's bundle, what it supplies, and how a failure comes back. Helpy's own
 /// start, stop and done run against the real Helpy in `scripts/check-helpy-bridge.mjs`.
 final class TaskBridgeTests: XCTestCase {
     static let task = "---\ntype: task\nstatus: todo\n---\nBody\n"
@@ -12,11 +12,10 @@ final class TaskBridgeTests: XCTestCase {
         try String(contentsOf: root.appendingPathComponent(path), encoding: .utf8)
     }
 
-    func testTheBridgeAsksHelpysContainerForItsServicesFromItsRegistries() throws {
-        let (vault, _) = try Fixtures.taskBridgeVault([path: Self.task])
-        let context = try TaskBridge(files: vault.files, cache: vault.cache).runtime.context
-        XCTAssertEqual(context.evaluateScript("bootstrapped.names")?.toArray() as? [String], Fixtures.taskBridgeNames)
-        XCTAssertEqual(context.evaluateScript("bootstrapped.registryPaths")?.toArray() as? [String], Fixtures.taskRegistryPaths)
+    func testAVaultWithoutHelpysBridgeFailsLoudNamingIt() throws {
+        let (vault, root) = try Fixtures.taskBridgeVault([path: Self.task])
+        try FileManager.default.removeItem(at: root.appendingPathComponent(Fixtures.bridgePath))
+        XCTAssertThrowsError(try vault.start(path)) { XCTAssertTrue(HelpyError.describe($0).contains("helpy-ios-bridge.js"), HelpyError.describe($0)) }
     }
 
     func testAStartRunsHelpysActionAndReturnsTheDayHelpyRepublished() throws {
@@ -44,8 +43,7 @@ final class TaskBridgeTests: XCTestCase {
     }
 
     func testARefreshThatPublishesNothingFailsLoud() throws {
-        let desktop = Fixtures.sidecarRegistry(className: "DesktopSidecarIndex")
-        let (vault, _) = try Fixtures.taskBridgeVault([path: Self.task, Fixtures.sidecarRegistryPath: desktop])
+        let (vault, _) = try Fixtures.taskBridgeVault([path: Self.task], nextIndex: nil)
         XCTAssertThrowsError(try vault.start(path)) { XCTAssertEqual($0 as? HelpyError, .indexNotRewritten) }
     }
 }

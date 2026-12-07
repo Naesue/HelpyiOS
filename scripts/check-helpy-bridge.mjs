@@ -1,10 +1,11 @@
 #!/usr/bin/env node
-// Runs HelpyCore's bridges against a real Helpy checkout's CustomJS sources, the way the
-// iPhone runs them in JavaScriptCore. It catches the breaks the Swift tests cannot see,
-// since they use stand-in modules: a renamed registry entry, a new dependency the iPhone
-// does not provide, a changed adapter port, a service Helpy reaches through
-// window.customJS without declaring it. HabitBridge and TaskFieldBridge run as is; TaskBridge runs over
-// ObsidianApp's shim in a bare context (no console, timers or crypto, like JavaScriptCore).
+// Runs HelpyCore's bridges against a real Helpy checkout's `_app/helpy-ios-bridge.js`, the way
+// the iPhone runs them in JavaScriptCore. It catches the breaks the Swift tests cannot see,
+// since they use a stand-in bundle: a renamed bridge function, a member of Obsidian's `app` the
+// iPhone does not provide, a changed adapter port, a reach for window.customJS, which the
+// iPhone never has. HabitBridge and TaskFieldBridge run as is; TaskBridge runs over
+// ObsidianApp's shim in a bare context (no console, timers, crypto or window, like
+// JavaScriptCore).
 // It also compiles the SCSS that Widget/Palette.swift mirrors and names every colour that
 // drifted.
 //
@@ -18,7 +19,7 @@ import { randomUUID } from "node:crypto";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import vm from "node:vm";
 
 const repo = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -83,6 +84,7 @@ class MemoryVault {
   written = new Map();
   folders = new Set();
   readPaths = new Set();
+  windowReaches = [];
   mtime = RealDate.now();
   /// TaskBridge's `platform`: Swift's `UUID()` and unified log.
   platform = {
@@ -199,10 +201,29 @@ class MemoryVault {
   }
 }
 
+const bundleSource = readFileSync(join(vault, "_app/helpy-ios-bridge.js"), "utf8");
+const bundleLines = bundleSource.split("\n");
+
+/// The bundle's text where its code reached for `window`, read off the getter's caller frame:
+/// `window?.customJS…` for a member, `typeof window…` for a feature test.
+function windowReachIn(stack) {
+  const frame = stack.split("\n")[2].trim();
+  const [, line, column] = frame.match(/<anonymous>:(\d+):(\d+)\)?$/) ?? [];
+  return line ? bundleLines[line - 1].slice(column - 1, Number(column) + 40) : frame;
+}
+
 /// Boots TaskBridge as TaskBridge.init does: ObsidianApp's shim over the vault, then the
-/// bridge, in a context with none of Node's globals.
+/// bridge, in a context with none of Node's globals. `window` stays undefined, as in
+/// JavaScriptCore, and each reach for it is kept in `memory.windowReaches`.
 async function bootTasks(memory) {
-  const context = vm.createContext({ Date });
+  const sandbox = { Date };
+  Object.defineProperty(sandbox, "window", {
+    get() {
+      memory.windowReaches.push(windowReachIn(new Error().stack));
+      return undefined;
+    },
+  });
+  const context = vm.createContext(sandbox);
   const shim = vm.runInContext(`(${obsidianApp})`, context)(memory);
   const bridge = await vm.runInContext(`(${taskBridge})`, context)(shim, memory.platform);
   return { context, shim, bridge };
@@ -220,16 +241,17 @@ async function tap(memory, verb, path) {
   return JSON.parse(memory.read(INDEX)).day;
 }
 
-/// A Helpy CustomJS file's exports, evaluated as Helpy's ComponentLoader does.
-function helpyExports(path) {
-  const code = readFileSync(join(vault, "_app/CustomJS/src", path), "utf8").replace(/\/\/ EXPORTS_START[\s\S]*?\/\/ EXPORTS_END/g, "");
-  return new Function(`const exports = {}; ${code} return exports;`)();
-}
+/// A module of the Helpy checkout's `src/`, the sources its bundle is built from.
+const helpyModule = (path) => import(pathToFileURL(join(vault, "../src", path)).href);
+const { TASKS_PATH, TIME_ENTRY_PATH } = await helpyModule("domains/task/task.config.js");
+const { EVENTS_PATH } = await helpyModule("domains/calendar/calendar.config.js");
+const { CURRENT_PATH } = (await helpyModule("shared/journal.config.js")).JOURNAL_CONFIG;
 
+/// The js-yaml Helpy's bundle carries, which ObsidianApp parses with.
 const jsyaml = (() => {
-  const module = { exports: {} };
-  new Function("module", "exports", readFileSync(join(vault, "_app/shared/external/js-yaml/dist/js-yaml.min.js"), "utf8"))(module, module.exports);
-  return module.exports;
+  const context = vm.createContext({});
+  vm.runInContext(bundleSource, context);
+  return context.HelpyIOSBridge.yaml;
 })();
 
 const fieldsOf = (text) => jsyaml.load(text.slice(4, text.indexOf("\n---", 4)), { schema: jsyaml.CORE_SCHEMA });
@@ -243,9 +265,6 @@ const morning = new RealDate(2026, 11, 2, 10, 0);
 /// Her day on the vault's own `_app/`: a task of hers and an agent's, both for today, an event,
 /// and the habit definitions the index also publishes.
 function dayVault() {
-  const { TASKS_PATH, TIME_ENTRY_PATH } = helpyExports("domain/task/task.config.js");
-  const { EVENTS_PATH } = helpyExports("domain/calendar/calendar.config.js");
-  const { CURRENT_PATH } = helpyExports("shared/config/journal.config.js");
   const today = localDate(morning);
   const herTask = `${TASKS_PATH}/her-task.md`;
   const agentTask = `${TASKS_PATH}/agent-task.md`;
@@ -258,12 +277,6 @@ function dayVault() {
   memory.addFolder(TIME_ENTRY_PATH);
   const timeEntries = () => [...memory.written].filter(([path]) => parentOf(path) === TIME_ENTRY_PATH).map(([, { text }]) => fieldsOf(text));
   return { memory, herTask, agentTask, timeEntries, fields: (path) => fieldsOf(memory.read(path)) };
-}
-
-/// Every name a registry of the checkout exposes on window.customJS.
-function exposedNames() {
-  const registries = readdirSync(join(vault, "_app/CustomJS/src"), { recursive: true }).filter((path) => path.endsWith(".registry.js"));
-  return new Set(registries.flatMap((path) => helpyExports(path).REGISTRY.filter((entry) => entry.expose).map((entry) => entry.name)));
 }
 
 // Every value Widget/Palette.swift mirrors, by its Swift name: the Helpy module under
@@ -423,21 +436,12 @@ const cases = {
       assert.ok(listsHolding(after, day.herTask).includes("next"), `her task after ${verb ?? "a refresh"}: ${listsHolding(after, day.herTask)}`);
     }
   },
-  "every service Helpy's booted code reaches through window.customJS is booted": async () => {
+  "the bridge never reaches window.customJS": async () => {
     const day = dayVault();
     frozenNow = morning;
-    const { context } = await bootTasks(day.memory);
-    const booted = new Set(Object.getOwnPropertyNames(context.customJS));
-    const exposed = exposedNames();
-    const missing = new Set();
-    for (const path of day.memory.readPaths) {
-      if (!path.startsWith("_app/CustomJS/src/") || !path.endsWith(".js") || path.endsWith(".registry.js")) continue;
-      const code = readFileSync(join(vault, path), "utf8").replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, "");
-      for (const [, name] of code.matchAll(/customJS\??\.(\w+)/g)) {
-        if (exposed.has(name) && !booted.has(name)) missing.add(`${name} (${path})`);
-      }
-    }
-    assert.ok(missing.size === 0, `TaskBridge's REACHED_UNDECLARED lacks: ${[...missing].join(", ")}`);
+    for (const verb of [undefined, "start", "stop", "complete"]) await tap(day.memory, verb, day.herTask);
+    assert.deepEqual(day.memory.windowReaches.filter((text) => /^window\s*\??\.\s*customJS/.test(text)), [], "window.customJS reached");
+    assert.deepEqual([...day.memory.readPaths].filter((path) => path.startsWith("_app/CustomJS/") && path.endsWith(".js")), [], "CustomJS code read");
   },
   "Palette.swift matches Helpy's SCSS": async () => {
     const swift = swiftPalette(readFileSync(join(repo, "Widget/Palette.swift"), "utf8"));
@@ -462,7 +466,7 @@ const timingCases = {
   "a boot, a start and a refresh over every note, without a JIT": async () => {
     assert.ok(process.execArgv.includes("--jitless"), "--timing measures what the iPhone runs: node --jitless scripts/check-helpy-bridge.mjs --timing");
     frozenNow = new RealDate();
-    const probe = `${helpyExports("domain/task/task.config.js").TASKS_PATH}/00000000-bridge-timing-probe.md`;
+    const probe = `${TASKS_PATH}/00000000-bridge-timing-probe.md`;
     const startedAt = performance.now();
     const memory = new MemoryVault([""], { [probe]: note({ type: "task", name: "Sonde du pont", status: "todo", scheduled: localDate(frozenNow) }) });
     const { bridge } = await bootTasks(memory);

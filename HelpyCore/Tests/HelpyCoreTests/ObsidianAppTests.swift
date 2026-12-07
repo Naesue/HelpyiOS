@@ -12,6 +12,9 @@ final class ObsidianAppTests: XCTestCase {
 
         init(root: URL, cacheFolder: URL) throws {
             let context: JSContext = JSContext()
+            // As TaskBridge does before Helpy's code reads a note: the shim parses with the bundle's yaml.
+            context.evaluateScript(Fixtures.bridge)
+            try HelpyRuntime.rethrowException(in: context)
             obsidian = try ObsidianApp(files: VaultFiles(root: root), cache: FrontmatterCache(folder: cacheFolder), in: context)
             self.context = context
         }
