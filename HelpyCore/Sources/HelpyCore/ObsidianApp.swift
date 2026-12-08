@@ -5,22 +5,20 @@ import JavaScriptCore
 /// `services/adapters/obsidian/Vault.js` runs unchanged over the vault's files. It sits below
 /// every Helpy rule: it hands Helpy raw files and frontmatter, and Helpy decides what they mean.
 ///
-/// The surface is what Helpy's task, chrono and index code reaches (`Vault.js`, `Habit.js`,
-/// `YAMLAdapter`, `ComponentLoader`): any other member throws naming itself. `Notice` is left
+/// The surface is what Helpy's task, chrono and index code reaches: any other member throws
+/// naming itself. `Notice` is left
 /// out on purpose: `NotificationService` builds DOM around each notice, and without the global
-/// it takes its own path for a host with no notices, a line in Helpy's log. A bridge installs
-/// `shim.app` as `globalThis.app` and `shim.require` as `globalThis.require` before booting
-/// Helpy's container. `scripts/check-helpy-bridge.mjs` extracts the source between the markers.
+/// it takes its own path for a host with no notices, a line in Helpy's log. Frontmatter parses
+/// with Helpy's own js-yaml, `HelpyIOSBridge.yaml`, which `TaskBridge` evaluates before Helpy's
+/// code reads a note. `scripts/check-helpy-bridge.mjs` extracts the source between the markers.
 struct ObsidianApp {
     static let source = #"""
     // OBSIDIAN_START
     (function obsidianApp(host) {
-      const YAML_PATH = "_app/shared/external/js-yaml/dist/js-yaml.min.js";
       const entries = new Map();
       const notesByName = new Map();
       const remembered = JSON.parse(host.rememberedFrontmatter);
       const handedOut = new Map();
-      let jsyaml = null;
 
       class TFile {
         constructor(path, stat) {
@@ -94,14 +92,7 @@ struct ObsidianApp {
         refresh(path);
       }
 
-      function yaml() {
-        if (!jsyaml) {
-          const module = { exports: {} };
-          new Function("module", "exports", host.read(YAML_PATH))(module, module.exports);
-          jsyaml = module.exports;
-        }
-        return jsyaml;
-      }
+      const yaml = () => HelpyIOSBridge.yaml;
 
       // Between a first `---` line and the next one; dates stay text, as in Obsidian's cache,
       // because the core schema has no timestamp type.

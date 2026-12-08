@@ -1,7 +1,7 @@
 import XCTest
 @testable import HelpyCore
 
-/// The bridge to Helpy's code, run on stand-in modules (`Fixtures.helpySources`).
+/// The bridge to Helpy's code, run on a stand-in bundle (`Fixtures.bridge`).
 final class HabitVaultTests: XCTestCase {
     let todayPath = Fixtures.todayPath
 
@@ -32,11 +32,10 @@ final class HabitVaultTests: XCTestCase {
         }
     }
 
-    func testADependencyTheIPhoneDoesNotProvideFailsLoud() throws {
-        let registryPath = "_app/CustomJS/src/domain/habit/habit.registry.js"
-        let registry = Fixtures.habitRegistry(actionDependencies: #"["obsidianHabitAdapter", "notificationService"]"#)
-        let (vault, _) = try Fixtures.vault([registryPath: registry, todayPath: Fixtures.note(habits: [])])
-        XCTAssertThrowsError(try vault.progress()) { XCTAssertTrue(HelpyError.describe($0).contains("Component not found: notificationService")) }
+    func testAVaultWithoutHelpysBridgeFailsLoudNamingIt() throws {
+        let (vault, root) = try Fixtures.vault([todayPath: Fixtures.note(habits: [])])
+        try FileManager.default.removeItem(at: root.appendingPathComponent(Fixtures.bridgePath))
+        XCTAssertThrowsError(try vault.progress()) { XCTAssertTrue(HelpyError.describe($0).contains("helpy-ios-bridge.js"), HelpyError.describe($0)) }
     }
 
     func testUnknownSidecarSchemaFailsLoud() throws {

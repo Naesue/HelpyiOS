@@ -1,7 +1,7 @@
 import Foundation
 import JavaScriptCore
 
-/// One of Helpy's composition roots (`HabitBridge`, `TaskBridge`) booted in a `JSContext`: the
+/// One of Helpy's bridges (`HabitBridge`, `TaskBridge`, `TaskFieldBridge`) booted in a `JSContext`: the
 /// bridge's async boot function runs once, and what it resolves to answers every call.
 struct HelpyRuntime {
     let context: JSContext
@@ -47,7 +47,7 @@ struct HelpyRuntime {
     }
 }
 
-/// Helpy's own `HabitIncrementAction`, booted from the vault's sources by `HabitBridge`,
+/// Helpy's own `HabitIncrementAction`, booted from the vault's bundle by `HabitBridge`,
 /// so the iPhone never keeps a copy of Helpy's habit rules.
 extension HelpyRuntime {
     init(host: HabitHost) throws {
