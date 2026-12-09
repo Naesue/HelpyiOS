@@ -52,7 +52,7 @@ enum Fixtures {
         "running": ["Tâches/write.md", "Tâches/read.md"],
     ]
 
-    /// `_app/tasks-index.json` in schema 2. `day: nil` leaves the section out, as before Helpy published it.
+    /// `_app/.sidecar/tasks-index.json` in schema 2. `day: nil` leaves the section out, as before Helpy published it.
     static func index(today: String = "2026-12-03", tasks: [[String: Any]] = Fixtures.dayTasks, day: [String: Any]? = Fixtures.day) -> String {
         let definitions = try! JSONSerialization.jsonObject(with: Data(definitionsJSON.utf8))
         var index: [String: Any] = [
@@ -143,7 +143,7 @@ enum Fixtures {
           refresh: async () => {
             if (!(await app.vault.adapter.exists("Fake/next-index.json"))) return null;
             const text = await app.vault.adapter.read("Fake/next-index.json");
-            await app.vault.adapter.write("_app/tasks-index.json", text);
+            await app.vault.adapter.write("_app/.sidecar/tasks-index.json", text);
             return JSON.parse(text);
           },
         };

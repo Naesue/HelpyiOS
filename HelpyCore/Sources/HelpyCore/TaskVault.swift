@@ -1,7 +1,7 @@
 import Foundation
 
 /// The task side of a Helpy vault: her day, as Helpy last published it in
-/// `_app/tasks-index.json`, and the taps that change it (`TaskActions`).
+/// `_app/.sidecar/tasks-index.json`, and the taps that change it (`TaskActions`).
 public struct TaskVault {
     let files: VaultFiles
     /// The frontmatter a tap's boot of Helpy's code parsed, kept for the next tap.

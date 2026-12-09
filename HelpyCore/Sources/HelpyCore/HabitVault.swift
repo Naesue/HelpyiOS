@@ -3,7 +3,7 @@ import Foundation
 /// The habit side of a Helpy vault: today's progress, and the +1 a tap makes. Helpy's own
 /// `HabitIncrementAction` does both (`HelpyRuntime`); this side lists the habits to show.
 public struct HabitVault {
-    public static let sidecarPath = "_app/tasks-index.json"
+    public static let sidecarPath = "_app/.sidecar/tasks-index.json"
 
     let files: VaultFiles
 
@@ -41,7 +41,7 @@ public struct HabitVault {
     }
 }
 
-/// `_app/tasks-index.json`, whose contract is Helpy's `vault/_app/sidecar-schema.md`: the
+/// `_app/.sidecar/tasks-index.json`, whose contract is Helpy's `vault/_app/sidecar-schema.md`: the
 /// habit definitions Helpy's code reads through the adapter port, and her day the task tiles
 /// draw (`HelpyDay`). Only schema 2 is understood.
 struct Sidecar {
