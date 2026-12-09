@@ -199,7 +199,7 @@ private struct AgendaList: View {
 
     var body: some View {
         GeometryReader { space in
-            let fold = ListFold(late: late.count, noHour: noHour.count, height: space.size.height)
+            let fold = ListFold(late: slots(of: late, in: space.size.width), noHour: slots(of: noHour, in: space.size.width), height: space.size.height)
             VStack(alignment: .leading, spacing: 4) {
                 if fold.late > 0 {
                     Caption(text: "En retard", ink: PaperInk.late).padding(.top, 4)
@@ -220,13 +220,16 @@ private struct AgendaList: View {
             .frame(width: space.size.width, alignment: .topLeading)
         }
     }
+
+    private func slots(of rows: [AgendaRow], in width: CGFloat) -> [CGFloat] {
+        rows.map { RowSlot.height(of: $0, columnWidth: width) }
+    }
 }
 
 /// How many rows of each list the column holds, « En retard » first, with room for « N de plus »
-/// when some do not fit. A widget cannot measure its rows, so each counts at its tallest (a
-/// two-line title): a gap at the bottom reads better than a row cut in half.
+/// when some do not fit. Each row counts at its own slot (`RowSlot`), and a row that does not fit
+/// stays out whole: a gap at the bottom reads better than a row cut in half.
 struct ListFold {
-    static let row: CGFloat = 44
     static let firstCaption: CGFloat = 25
     static let secondCaption: CGFloat = 29
     static let more: CGFloat = 22
@@ -235,27 +238,66 @@ struct ListFold {
     let noHour: Int
     let hidden: Int
 
-    init(late: Int, noHour: Int, height: CGFloat) {
+    init(late: [CGFloat], noHour: [CGFloat], height: CGFloat) {
         var shown = Self.fit(late: late, noHour: noHour, room: height)
-        if shown.late + shown.noHour < late + noHour {
+        if shown.late + shown.noHour < late.count + noHour.count {
             shown = Self.fit(late: late, noHour: noHour, room: height - Self.more)
         }
         self.late = shown.late
         self.noHour = shown.noHour
-        hidden = late + noHour - shown.late - shown.noHour
+        hidden = late.count + noHour.count - shown.late - shown.noHour
     }
 
-    private static func fit(late: Int, noHour: Int, room: CGFloat) -> (late: Int, noHour: Int) {
+    private static func fit(late: [CGFloat], noHour: [CGFloat], room: CGFloat) -> (late: Int, noHour: Int) {
         var room = room
         let shownLate = take(late, caption: firstCaption, room: &room)
         return (shownLate, take(noHour, caption: shownLate > 0 ? secondCaption : firstCaption, room: &room))
     }
 
-    private static func take(_ count: Int, caption: CGFloat, room: inout CGFloat) -> Int {
-        guard count > 0, room >= caption + row else { return 0 }
-        let shown = min(count, Int((room - caption) / row))
-        room -= caption + CGFloat(shown) * row
+    private static func take(_ slots: [CGFloat], caption: CGFloat, room: inout CGFloat) -> Int {
+        guard let first = slots.first, room >= caption + first else { return 0 }
+        room -= caption
+        var shown = 0
+        while shown < slots.count, room >= slots[shown] {
+            room -= slots[shown]
+            shown += 1
+        }
         return shown
+    }
+}
+
+/// The room a row takes in the column: its card plus the gap under it. A widget cannot measure a
+/// SwiftUI row, but it can measure the title's text: the row is one line when that text fits the
+/// width the ring, the days late and the triangle leave it, two (the title's line limit) otherwise.
+/// The margin makes a borderline title count as two lines, so a row is never taller than its slot.
+enum RowSlot {
+    static let oneLine: CGFloat = 36
+    static let twoLines: CGFloat = 44
+
+    private static let cardPadding: CGFloat = 14
+    private static let ring: CGFloat = 20
+    private static let triangle: CGFloat = 22
+    private static let gap: CGFloat = 6
+    private static let margin: CGFloat = 4
+
+    static func height(of row: AgendaRow, columnWidth: CGFloat) -> CGFloat {
+        let room = columnWidth - cardPadding - widthBesideTitle(of: row)
+        return textWidth(row.item.name, HelpyFont.text, 13.5) + margin <= room ? oneLine : twoLines
+    }
+
+    /// What shares the row with the title, and one gap for each of it.
+    private static func widthBesideTitle(of row: AgendaRow) -> CGFloat {
+        var beside: [CGFloat] = []
+        if case .task = row.item { beside += [ring, triangle] }
+        if let daysLate = row.daysLate { beside.append(textWidth("\(daysLate) j", HelpyFont.bold, 11)) }
+        return beside.reduce(0, +) + gap * CGFloat(beside.count)
+    }
+
+    private static func textWidth(_ text: String, _ face: HelpyFont, _ points: CGFloat) -> CGFloat {
+        guard let font = UIFont(name: face.rawValue, size: points) else {
+            preconditionFailure("\(face.rawValue) is not registered in this process")
+        }
+        return (text as NSString).size(withAttributes: [.font: font]).width
     }
 }
 
