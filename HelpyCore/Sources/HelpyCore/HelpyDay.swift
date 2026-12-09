@@ -1,6 +1,6 @@
 import Foundation
 
-/// Her day as Helpy published it in `_app/tasks-index.json`'s `day` (Helpy's
+/// Her day as Helpy published it in `_app/.sidecar/tasks-index.json`'s `day` (Helpy's
 /// `vault/_app/sidecar-schema.md`): every list in Helpy's order, each path joined to its task
 /// or event row. Helpy placed, ordered and dated every item; this side filters and sorts
 /// nothing. A `today` that is not the device's date still reads: the tile decides.

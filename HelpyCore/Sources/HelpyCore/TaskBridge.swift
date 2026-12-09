@@ -46,7 +46,7 @@ struct TaskBridge {
         self.obsidian = obsidian
     }
 
-    /// Helpy runs the verb on the note, then rewrites `_app/tasks-index.json`; the parses this
+    /// Helpy runs the verb on the note, then rewrites `_app/.sidecar/tasks-index.json`; the parses this
     /// boot made are kept for the next one.
     func run(_ verb: Verb, on path: String) throws {
         _ = try runtime.call(verb.rawValue, [path])
