@@ -63,6 +63,16 @@ final class AgendaTileSnapshotTests: XCTestCase {
         try render("grand-agenda-vraie-journee", .loaded(day), at: morning)
     }
 
+    /// One-line titles take less room than two-line ones, so the column shows more rows before « N de plus ».
+    func testShortTitlesFillTheColumn() throws {
+        let titles = ["Lire", "Arroser", "Payer le loyer", "Faire le lit", "Sortir le linge", "Appeler maman", "Ranger le sac"]
+        let day = AgendaTile(
+            refreshedAt: now, blocks: [],
+            late: [row("Lessive", level: 2, daysLate: 2), row("Courses", level: 1, daysLate: 1)],
+            noHour: titles.map { row($0, level: 1) })
+        try render("grand-agenda-titres-courts", .loaded(day))
+    }
+
     /// 23:30: the window stops at midnight, nothing is left.
     func testAnEmptyEvening() throws {
         let evening = Calendar.current.date(bySettingHour: 23, minute: 30, second: 0, of: now)!
