@@ -8,7 +8,7 @@ import os
 ///
 /// It gives Helpy's code what Obsidian's runtime would (a console and random UUIDs), evaluates
 /// the bundle and asks `HelpyIOSBridge.createTaskBridge` for the four calls. Helpy wires them
-/// with the same composition root Obsidian boots. The script knows the bundle's path and the
+/// with the tap's own subgraph (`src/ios-bridge/TaskTapGraph.js`). The script knows the bundle's path and the
 /// function's name, never how Helpy builds a service, and never a rule: start, stop, done, the
 /// time entries and the index are Helpy's. `scripts/check-helpy-bridge.mjs` runs it against a
 /// Helpy checkout.
