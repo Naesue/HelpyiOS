@@ -229,8 +229,6 @@ async function bootTasks(memory) {
   return { context, shim, bridge };
 }
 
-const INDEX = "_app/tasks-index.json";
-
 /// One tap as TaskBridge.run makes it: a boot, the verb (none for a bare refresh), Helpy's
 /// refresh, the parses kept for the next tap. Returns the day Helpy published.
 async function tap(memory, verb, path) {
@@ -246,6 +244,9 @@ const helpyModule = (path) => import(pathToFileURL(join(vault, "../src", path)).
 const { TASKS_PATH, TIME_ENTRY_PATH } = await helpyModule("domains/task/task.config.js");
 const { EVENTS_PATH } = await helpyModule("domains/calendar/calendar.config.js");
 const { CURRENT_PATH } = (await helpyModule("shared/journal.config.js")).JOURNAL_CONFIG;
+/// Where that checkout publishes its index: its own SidecarFile owns the path, so the check follows a move.
+const { PATH: INDEX } = (await helpyModule("domains/sidecar/SidecarFile.js")).SidecarFile;
+assert.equal(typeof INDEX, "string", "SidecarFile.PATH of the Helpy checkout is not a path");
 
 /// The js-yaml Helpy's bundle carries, which ObsidianApp parses with.
 const jsyaml = (() => {
