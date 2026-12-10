@@ -1,9 +1,10 @@
 import Foundation
 import JavaScriptCore
 
-/// What the iPhone hands Helpy's code: the vault's files for Helpy's loader, and the
-/// `habits:` map of daily notes for Helpy's habit adapter port (`HabitBridge`). It reads
-/// and writes what it is told to; every decision stays in Helpy.
+/// What the iPhone hands Helpy's code for its habit adapter port (`HabitBridge`): the vault's
+/// files as text, which Helpy parses itself (its bundle, and the `habits:` of daily notes), and
+/// a habit's count written into a daily note. It reads and writes what it is told to; every
+/// decision stays in Helpy.
 struct HabitHost {
     let files: VaultFiles
     let sidecarText: String
@@ -14,7 +15,6 @@ struct HabitHost {
         host.setValue(sidecarText, forProperty: "sidecar")
         host.setValue(read, forProperty: "read")
         host.setValue(exists, forProperty: "exists")
-        host.setValue(habitValues, forProperty: "habitValues")
         host.setValue(writeHabit, forProperty: "writeHabit")
         return host
     }
@@ -25,10 +25,6 @@ struct HabitHost {
 
     var exists: @convention(block) (String) -> Bool {
         { path in files.exists(path) }
-    }
-
-    var habitValues: @convention(block) (String) -> NSDictionary? {
-        { path in Self.surfacing { try DailyNote(text: files.read(path), path: path).habitValues() as NSDictionary } }
     }
 
     var writeHabit: @convention(block) (String, String, JSValue) -> Void {

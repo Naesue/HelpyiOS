@@ -1,6 +1,7 @@
 import Foundation
 
-/// A daily note's text, with access to the `habits:` map in its frontmatter.
+/// A daily note's text, with a habit's count written into the `habits:` map of its frontmatter.
+/// Helpy's code reads that map itself, from the note's text.
 ///
 /// Edits stay line-based so every other property keeps its exact bytes. Only the block
 /// style Obsidian writes is understood (`habits:` then `  name: 2`, or `habits: {}`);
@@ -12,13 +13,6 @@ public struct DailyNote: Equatable {
     public init(text: String, path: String) {
         self.text = text
         self.path = path
-    }
-
-    /// The `habits:` map for Helpy's adapter port: numbers as numbers, anything else as the text
-    /// after `name:`, which is `""` for a nested map such as Anki's. Helpy decides what a
-    /// non-number counts as.
-    public func habitValues() throws -> [String: Any] {
-        try habitsBlock().entries.mapValues(\.value.portValue)
     }
 
     /// Refuses to replace a non-numeric entry rather than overwrite it.
@@ -42,13 +36,6 @@ struct HabitsBlock {
     enum Value: Equatable {
         case number(Int)
         case other(String)
-
-        var portValue: Any {
-            switch self {
-            case .number(let value): return value
-            case .other(let raw): return raw
-            }
-        }
     }
 
     struct Entry {

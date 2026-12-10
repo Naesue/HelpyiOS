@@ -113,7 +113,7 @@ enum Fixtures {
 
       function createHabitBridge(host) {
         const today = "Journal/2.md";
-        const valueOf = (name) => host.habitValues(today)[name] || 0;
+        const valueOf = (name) => Number(new RegExp(`^  ${name}: (\\S+)$`, "m").exec(host.read(today))?.[1] ?? 0);
         return {
           async getProgress() {
             const progress = {};

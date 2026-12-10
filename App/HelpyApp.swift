@@ -69,7 +69,7 @@ struct HabitRow: View {
                 Text(habit.definition.icon)
                 Text(habit.displayName)
                 Spacer()
-                Text("\(habit.done)/\(habit.definition.count)").monospacedDigit()
+                Text("\(habit.done.formatted())/\(habit.definition.count)").monospacedDigit()
             }
         }
     }

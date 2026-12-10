@@ -11,10 +11,10 @@ public struct HabitDefinition: Decodable, Equatable, Sendable {
 /// A habit with how much of its goal is done: today for daily habits, this week for weekly ones.
 public struct HabitProgress: Equatable, Identifiable, Sendable {
     public let definition: HabitDefinition
-    public let done: Int
+    public let done: Double
 
     public var id: String { definition.name }
-    public var isComplete: Bool { done >= definition.count }
+    public var isComplete: Bool { done >= Double(definition.count) }
 
     /// `morning_walk` reads as `Morning walk`, as in the Scriptable widget.
     public var displayName: String {
