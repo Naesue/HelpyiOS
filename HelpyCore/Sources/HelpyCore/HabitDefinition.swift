@@ -13,6 +13,11 @@ public struct HabitProgress: Equatable, Identifiable, Sendable {
     public let definition: HabitDefinition
     public let done: Double
 
+    public init(definition: HabitDefinition, done: Double) {
+        self.definition = definition
+        self.done = done
+    }
+
     public var id: String { definition.name }
     public var isComplete: Bool { done >= Double(definition.count) }
 

@@ -8,6 +8,7 @@ import XCTest
 @MainActor
 enum SnapshotRenderer {
     static let small = CGSize(width: 170, height: 170)
+    static let medium = CGSize(width: 364, height: 170)
     static let large = CGSize(width: 364, height: 382)
 
     static func render<Content: View>(_ name: String, size: CGSize, @ViewBuilder content: () -> Content) throws {
