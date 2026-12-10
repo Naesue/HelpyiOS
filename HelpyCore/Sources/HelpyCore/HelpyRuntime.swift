@@ -55,11 +55,12 @@ extension HelpyRuntime {
         try self.init(bridge: HabitBridge.source, arguments: [host.object(in: context)], in: context)
     }
 
-    /// `getProgress()`: each habit's count, today for daily habits, this week for weekly ones.
-    func progress() throws -> [String: Int] {
+    /// `getProgress()`: each habit's count, today for daily habits, this week for weekly ones. A
+    /// count need not be whole: Anki's half-done day is 0.5.
+    func progress() throws -> [String: Double] {
         let counts = try call("getProgress")
-        guard let numbers = counts.toDictionary() as? [String: Int] else {
-            throw HelpyError.helpyCodeFailed("getProgress : \(counts) n’est pas une table de nombres entiers")
+        guard let numbers = counts.toDictionary() as? [String: Double] else {
+            throw HelpyError.helpyCodeFailed("getProgress : \(counts) n’est pas une table de nombres")
         }
         return numbers
     }

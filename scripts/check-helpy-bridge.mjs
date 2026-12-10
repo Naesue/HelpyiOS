@@ -41,6 +41,7 @@ const definitions = [
   { name: "reading", icon: "📖", count: 2, frequency: "daily" },
   { name: "stretch", icon: "🧘", count: 2, frequency: "weekly" },
   { name: "cards", icon: "🃏", count: 1, auto: true, day_start_hour: 4 },
+  { name: "anki", icon: "🇰🇷", count: 1, auto: true, day_start_hour: 4 },
 ];
 
 // Helpy's Clock reads `new Date()`; freeze it so each case runs at a known instant.
@@ -56,14 +57,14 @@ globalThis.Date = class extends RealDate {
 };
 
 /// Boots Helpy's action at `now` with notes keyed by days relative to it, and paths from Helpy's own rules.
+/// A note is its `habits:` map, handed to Helpy as frontmatter text, as HabitHost reads a note.
 async function bootAt(now, notesByDay) {
   frozenNow = now;
   const notes = new Map();
   const host = {
     sidecar: JSON.stringify({ schema: 2, habits: { definitions, progress: {} } }),
-    read: (path) => readFileSync(join(vault, path), "utf8"),
+    read: (path) => (notes.has(path) ? `---\n${jsyaml.dump({ habits: notes.get(path) })}---\n` : readFileSync(join(vault, path), "utf8")),
     exists: (path) => notes.has(path),
-    habitValues: (path) => ({ ...notes.get(path) }),
     writeHabit: (path, name, value) => {
       assert.ok(Number.isInteger(value), `${name}: ${value} is not a whole number`);
       notes.get(path)[name] = value;
@@ -365,7 +366,11 @@ const wednesdayNight = new RealDate(2026, 11, 2, 23, 30);
 const cases = {
   "daily counts today, weekly sums Monday to today": async () => {
     const { action } = await bootAt(wednesdayNight, { 0: { reading: 1, stretch: 1 }, [-2]: { reading: 2, stretch: 1 } });
-    assert.deepEqual(await action.getProgress(), { reading: 1, stretch: 2, cards: 0 });
+    assert.deepEqual(await action.getProgress(), { reading: 1, stretch: 2, cards: 0, anki: 0 });
+  },
+  "Anki's study record counts as the half it means": async () => {
+    const { action } = await bootAt(wednesdayNight, { 0: { anki: { version: 1, reviewCount: 581, remainingCount: 24 } } });
+    assert.equal((await action.getProgress()).anki, 0.5);
   },
   "a late day start reads yesterday's note before its hour": async () => {
     const { action } = await bootAt(new RealDate(2026, 11, 2, 2, 0), { [-1]: { cards: 1 }, 0: {} });

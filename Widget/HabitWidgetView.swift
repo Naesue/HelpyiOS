@@ -71,7 +71,7 @@ struct StatusMark: View {
         if progress.isComplete {
             Image(systemName: "checkmark").font(.system(size: 15, weight: .heavy)).foregroundStyle(.white)
         } else if progress.done > 0 {
-            Text("\(progress.done)")
+            Text(progress.done, format: .number)
                 .font(.system(size: 13, weight: .bold))
                 .foregroundStyle(.white)
                 .padding(.vertical, 2)
