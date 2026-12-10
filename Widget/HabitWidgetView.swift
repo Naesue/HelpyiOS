@@ -63,8 +63,8 @@ struct HabitCell: View {
     }
 }
 
-/// A checkmark once the goal is met, a square half filled on its diagonal for a part of one (Anki's half-done
-/// day is 0.5), the count while partly done, an empty square before.
+/// A checkmark once the goal is met, a square half filled on its diagonal for a part of one (Anki's
+/// half-done day is 0.5), the count while partly done, an empty square before.
 struct StatusMark: View {
     let progress: HabitProgress
 
@@ -72,7 +72,7 @@ struct StatusMark: View {
         if progress.isComplete {
             Image(systemName: "checkmark").font(.system(size: 15, weight: .heavy)).foregroundStyle(.white)
         } else if progress.done.rounded(.down) != progress.done {
-            Image(systemName: "square.split.diagonal.fill").font(.system(size: 20)).foregroundStyle(.white)
+            HalfSquare()
         } else if progress.done > 0 {
             Text(progress.done, format: .number)
                 .font(.system(size: 13, weight: .bold))
@@ -82,6 +82,32 @@ struct StatusMark: View {
                 .background(.white.opacity(0.25), in: RoundedRectangle(cornerRadius: 7))
         } else {
             Image(systemName: "square").font(.system(size: 20)).foregroundStyle(.white.opacity(0.4))
+        }
+    }
+}
+
+/// A square half filled below its diagonal. Drawn here: SF Symbols' `square.split.diagonal.fill`
+/// keeps a gap along the diagonal, and at this size it reads as crossed out.
+struct HalfSquare: View {
+    var body: some View {
+        let outline = RoundedRectangle(cornerRadius: 3.5, style: .continuous)
+        LowerLeftTriangle()
+            .fill(.white)
+            .clipShape(outline)
+            .overlay(outline.strokeBorder(.white, lineWidth: 1.6))
+            .frame(width: 17, height: 17)
+            .padding(1.5)
+    }
+}
+
+/// The half of a rectangle below its top-left to bottom-right diagonal.
+struct LowerLeftTriangle: Shape {
+    func path(in rect: CGRect) -> Path {
+        Path { path in
+            path.move(to: CGPoint(x: rect.minX, y: rect.minY))
+            path.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY))
+            path.addLine(to: CGPoint(x: rect.minX, y: rect.maxY))
+            path.closeSubpath()
         }
     }
 }
