@@ -63,13 +63,16 @@ struct HabitCell: View {
     }
 }
 
-/// A checkmark once the goal is met, the count while partly done, an empty square before.
+/// A checkmark once the goal is met, a half-filled square for a part of one (Anki's half-done
+/// day is 0.5), the count while partly done, an empty square before.
 struct StatusMark: View {
     let progress: HabitProgress
 
     var body: some View {
         if progress.isComplete {
             Image(systemName: "checkmark").font(.system(size: 15, weight: .heavy)).foregroundStyle(.white)
+        } else if progress.done.rounded(.down) != progress.done {
+            Image(systemName: "square.lefthalf.filled").font(.system(size: 20)).foregroundStyle(.white)
         } else if progress.done > 0 {
             Text(progress.done, format: .number)
                 .font(.system(size: 13, weight: .bold))
