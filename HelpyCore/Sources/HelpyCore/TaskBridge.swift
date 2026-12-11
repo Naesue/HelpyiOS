@@ -7,15 +7,16 @@ import os
 /// side of Obsidian (`ObsidianApp`).
 ///
 /// It gives Helpy's code what Obsidian's runtime would (a console and random UUIDs), evaluates
-/// the bundle and asks `HelpyIOSBridge.createTaskBridge` for the four calls. Helpy wires them
-/// with the tap's own subgraph (`src/ios-bridge/TaskTapGraph.js`). The script knows the bundle's path and the
-/// function's name, never how Helpy builds a service, and never a rule: start, stop, done, the
-/// time entries and the index are Helpy's. `scripts/check-helpy-bridge.mjs` runs it against a
-/// Helpy checkout.
+/// the bundle and asks it for the bridge it names: `HelpyIOSBridge.createTaskBridge` for the
+/// four calls of a tap, which Helpy wires with the tap's own subgraph
+/// (`src/ios-bridge/TaskTapGraph.js`), or `createReminderBridge` (`ReminderBridge`). The script
+/// knows the bundle's path and the function's name, never how Helpy builds a service, and never
+/// a rule: start, stop, done, the time entries and the index are Helpy's.
+/// `scripts/check-helpy-bridge.mjs` runs it against a Helpy checkout.
 struct TaskBridge {
     static let source = #"""
     // BRIDGE_START
-    (async function bootTaskActions(obsidian, platform) {
+    (async function bootObsidianBridge(obsidian, platform, bridgeName) {
       const text = (part) => (part instanceof Error ? part.message : String(part));
       const consoleLog = Object.fromEntries(["debug", "info", "warn", "error"].map((level) =>
         [level, (...parts) => platform.log(level, "console", parts.map(text).join(" "))]));
@@ -25,7 +26,11 @@ struct TaskBridge {
       // As a script, so the bundle's `var HelpyIOSBridge` is a global: ObsidianApp parses
       // frontmatter with its `yaml`.
       (0, eval)(await obsidian.app.vault.adapter.read("_app/helpy-ios-bridge.js"));
-      return HelpyIOSBridge.createTaskBridge(obsidian, platform);
+      // A bundle Sync has not brought up to date yet lacks the newest bridge.
+      if (typeof HelpyIOSBridge[bridgeName] !== "function") {
+        throw new Error(`_app/helpy-ios-bridge.js n’a pas ${bridgeName} : ouvre Obsidian sur l’iPhone pour recevoir le Helpy à jour.`);
+      }
+      return HelpyIOSBridge[bridgeName](obsidian, platform);
     })
     // BRIDGE_END
     """#
@@ -40,10 +45,17 @@ struct TaskBridge {
 
     /// One boot per tap: nothing Helpy builds outlives it.
     init(files: VaultFiles, cache: FrontmatterCache) throws {
+        let booted = try Self.boot("createTaskBridge", files: files, cache: cache)
+        obsidian = booted.obsidian
+        runtime = booted.runtime
+    }
+
+    /// The bridge `bridgeName` of Helpy's bundle, booted over the vault in a context of its own.
+    static func boot(_ bridgeName: String, files: VaultFiles, cache: FrontmatterCache) throws -> (obsidian: ObsidianApp, runtime: HelpyRuntime) {
         let context: JSContext = JSContext()
         let obsidian = try ObsidianApp(files: files, cache: cache, in: context)
-        runtime = try HelpyRuntime(bridge: Self.source, arguments: [obsidian.shim, Self.platform(in: context)], in: context)
-        self.obsidian = obsidian
+        let runtime = try HelpyRuntime(bridge: source, arguments: [obsidian.shim, platform(in: context), bridgeName], in: context)
+        return (obsidian, runtime)
     }
 
     /// Helpy runs the verb on the note, then rewrites `_app/.sidecar/tasks-index.json`; the parses this

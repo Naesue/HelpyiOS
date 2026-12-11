@@ -34,6 +34,8 @@ targets:
           - CFBundleURLName: io.github.naesue.helpy
             CFBundleURLSchemes: [helpy]
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        # Asked once, the first time the app syncs the « Helpy » list (EventKitReminderStore).
+        NSRemindersFullAccessUsageDescription: Helpy écrit les rappels de tes tâches dans Rappels, pour qu’ils sonnent sur l’iPhone même quand Obsidian est fermé.
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: io.github.naesue.helpy

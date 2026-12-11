@@ -7,4 +7,17 @@ The iPhone app and home-screen widgets for a Helpy Obsidian vault. The first wid
 - **Build:** GitHub Actions runs the `HelpyCore` tests, generates the project with XcodeGen and builds an unsigned IPA (artifact `Helpy-ipa`).
 - **Install:** sign and install the IPA with iloader (Import IPA). Open the app once and pick the vault folder, then add the widget. The app shows when its signature expires; the widget warns in the last two weeks.
 
+## Raccourci Rappels
+
+Every « Rappel » of a Helpy task rings as an Apple reminder in the « Helpy » list. The app writes one reminder per task for its normal rappels; an urgent rappel is its own Urgent reminder, which only Shortcuts can create. The PC writes the same list through iCloud (Helpy's `ReminderCloudWriter`); both apply Helpy's one diff, so a phone whose vault is behind never undoes a PC change. A reminder ticked in Rappels marks its task done at the next sync.
+
+The sync runs each time the app opens, and through the action « Synchroniser les rappels », which this personal automation runs each time Obsidian closes:
+
+1. Raccourcis → Automatisation → « Nouvelle automatisation » → App: « Obsidian », « Est fermée », « Exécuter immédiatement ».
+2. « Synchroniser les rappels » (Helpy): the urgent rappels still to create.
+3. « Répéter avec chaque élément » over its result.
+4. In the loop, « Ajouter un nouveau rappel »: title « Titre », list « Helpy », alert at « Moment », notes « Clé », Urgent on. « Toute la journée » marks the urgent rappel of a task without an hour: its « Moment » is that day's midnight.
+
+The key in the notes is how the next sync finds the reminder again: without it, the sync takes the reminder for one of hers and lists the rappel once more. The first sync asks for access to Reminders; a refusal shows in the app's « Erreur » section and as the Shortcut's error.
+
 Local checks need a Mac: `swift test --package-path HelpyCore`, then `xcodegen generate`. Next to a Helpy checkout, `node scripts/check-helpy-bridge.mjs` runs the bridge against Helpy's real code on any machine.

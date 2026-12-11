@@ -3,8 +3,8 @@
 // the iPhone runs them in JavaScriptCore. It catches the breaks the Swift tests cannot see,
 // since they use a stand-in bundle: a renamed bridge function, a member of Obsidian's `app` the
 // iPhone does not provide, a changed adapter port, a reach for window.customJS, which the
-// iPhone never has. HabitBridge and TaskFieldBridge run as is; TaskBridge runs over
-// ObsidianApp's shim in a bare context (no console, timers, crypto or window, like
+// iPhone never has. HabitBridge and TaskFieldBridge run as is; TaskBridge and ReminderBridge
+// run over ObsidianApp's shim in a bare context (no console, timers, crypto or window, like
 // JavaScriptCore).
 // It also compiles the SCSS that Widget/Palette.swift mirrors and names every colour that
 // drifted.
@@ -35,7 +35,7 @@ function marked(file, marker) {
 const bootHabitAction = new Function(`return ${marked("HabitBridge.swift", "BRIDGE")}`)();
 const bootTaskFieldRules = new Function(`return ${marked("TaskFieldBridge.swift", "BRIDGE")}`)();
 const obsidianApp = marked("ObsidianApp.swift", "OBSIDIAN");
-const taskBridge = marked("TaskBridge.swift", "BRIDGE");
+const obsidianBridge = marked("TaskBridge.swift", "BRIDGE");
 
 const definitions = [
   { name: "reading", icon: "📖", count: 2, frequency: "daily" },
@@ -213,10 +213,10 @@ function windowReachIn(stack) {
   return line ? bundleLines[line - 1].slice(column - 1, Number(column) + 40) : frame;
 }
 
-/// Boots TaskBridge as TaskBridge.init does: ObsidianApp's shim over the vault, then the
-/// bridge, in a context with none of Node's globals. `window` stays undefined, as in
+/// Boots one of Helpy's bridges as TaskBridge.boot does: ObsidianApp's shim over the vault,
+/// then the bridge, in a context with none of Node's globals. `window` stays undefined, as in
 /// JavaScriptCore, and each reach for it is kept in `memory.windowReaches`.
-async function bootTasks(memory) {
+async function bootObsidianBridge(memory, bridgeName) {
   const sandbox = { Date };
   Object.defineProperty(sandbox, "window", {
     get() {
@@ -226,14 +226,14 @@ async function bootTasks(memory) {
   });
   const context = vm.createContext(sandbox);
   const shim = vm.runInContext(`(${obsidianApp})`, context)(memory);
-  const bridge = await vm.runInContext(`(${taskBridge})`, context)(shim, memory.platform);
+  const bridge = await vm.runInContext(`(${obsidianBridge})`, context)(shim, memory.platform, bridgeName);
   return { context, shim, bridge };
 }
 
 /// One tap as TaskBridge.run makes it: a boot, the verb (none for a bare refresh), Helpy's
 /// refresh, the parses kept for the next tap. Returns the day Helpy published.
 async function tap(memory, verb, path) {
-  const { shim, bridge } = await bootTasks(memory);
+  const { shim, bridge } = await bootObsidianBridge(memory, "createTaskBridge");
   if (verb) await bridge[verb](path);
   assert.notEqual(await bridge.refresh(), null, "sidecarIndex.refresh() returned null");
   memory.rememberedFrontmatter = shim.rememberedFrontmatter();
@@ -280,6 +280,35 @@ function dayVault() {
   const timeEntries = () => [...memory.written].filter(([path]) => parentOf(path) === TIME_ENTRY_PATH).map(([, { text }]) => fieldsOf(text));
   return { memory, herTask, agentTask, timeEntries, fields: (path) => fieldsOf(memory.read(path)) };
 }
+
+/// One sync's diff as ReminderBridge.diff asks for it: a boot, Helpy's diff of the phone's list
+/// (JSON both ways, as in Swift), the parses kept for the next boot.
+async function reminderDiff(memory, listed) {
+  const { shim, bridge } = await bootObsidianBridge(memory, "createReminderBridge");
+  const changes = JSON.parse(JSON.stringify(await bridge.diff(JSON.parse(JSON.stringify(listed)), "phone")));
+  memory.rememberedFrontmatter = shim.rememberedFrontmatter();
+  return changes;
+}
+
+const LOCAL_MOMENT = /^\d{4}-\d\d-\d\dT\d\d:\d\d$/;
+
+/// Every field ReminderBridge.swift decodes, in the shape it decodes: a change is lost, or
+/// fails the phone's sync, when Helpy renames or retypes one.
+function assertPhoneDecodes(changes) {
+  const lists = ["creates", "updates", "removals", "completions", "urgentToCreate"];
+  assert.deepEqual(lists.filter((list) => !Array.isArray(changes[list])), [], `not lists in ${JSON.stringify(changes)}`);
+  const wanted = [...changes.creates, ...changes.urgentToCreate, ...changes.updates.map((update) => update.reminder)];
+  for (const reminder of wanted) {
+    const shape = ["path", "title", "date", "notes"].every((field) => typeof reminder[field] === "string")
+      && (reminder.time === null || typeof reminder.time === "string")
+      && Array.isArray(reminder.alarms) && reminder.alarms.every((alarm) => LOCAL_MOMENT.test(alarm));
+    assert.ok(shape, `a reminder ReminderBridge.swift cannot read: ${JSON.stringify(reminder)}`);
+  }
+  for (const { id } of [...changes.updates, ...changes.removals]) assert.equal(typeof id, "string", "an update or removal without its id");
+  for (const { path } of changes.completions) assert.equal(typeof path, "string", "a completion without its path");
+}
+
+const rappel = (offset, isUrgent = false) => ({ type: "relative", relatedTo: "scheduled", offset, ...(isUrgent ? { urgent: true } : {}) });
 
 // Every value Widget/Palette.swift mirrors, by its Swift name: the Helpy module under
 // `.obsidian/sass/settings/` that declares it, and the Sass expression that reads it there.
@@ -455,6 +484,33 @@ const cases = {
     assert.deepEqual(day.memory.windowReaches.filter((text) => /^window\s*\??\.\s*customJS/.test(text)), [], "window.customJS reached");
     assert.deepEqual([...day.memory.readPaths].filter((path) => path.startsWith("_app/CustomJS/") && path.endsWith(".js")), [], "CustomJS code read");
   },
+  "the reminder diff gives the phone one reminder per task, the Shortcut its urgent rappels, a tick its task": async () => {
+    frozenNow = morning;
+    const today = localDate(morning);
+    const task = `${TASKS_PATH}/rappel-task.md`;
+    const memory = new MemoryVault(["_app"], {
+      [task]: note({
+        type: "task", name: "Écrire", status: "todo", scheduled: `${today}T14:00`, dateModified: "2026-12-02T08:00:00.000Z",
+        reminders: [rappel("PT0M"), rappel("-PT15M"), rappel("-PT1H", true)],
+      }),
+    });
+    const empty = await reminderDiff(memory, []);
+    assertPhoneDecodes(empty);
+    assert.deepEqual(empty.creates.map(({ path, title, date, time, alarms }) => ({ path, title, date, time, alarms })), [
+      { path: task, title: "Écrire", date: today, time: "14:00", alarms: [`${today}T13:45`, `${today}T14:00`] },
+    ]);
+    assert.deepEqual(empty.urgentToCreate.map(({ date, time }) => ({ date, time })), [{ date: today, time: "13:00" }]);
+    const ticked = await reminderDiff(memory, [{ id: "ticked", notes: empty.creates[0].notes, isCompleted: true }]);
+    assertPhoneDecodes(ticked);
+    assert.deepEqual(ticked.completions.map(({ path }) => path), [task]);
+    assert.deepEqual(memory.windowReaches.filter((text) => /^window\s*\??\.\s*customJS/.test(text)), [], "window.customJS reached");
+  },
+  "the reminder diff reads every task note of the vault": async () => {
+    frozenNow = new RealDate();
+    const changes = await reminderDiff(new MemoryVault([TASKS_PATH, "_app"]), []);
+    assertPhoneDecodes(changes);
+    return `${changes.creates.length} reminders, ${changes.urgentToCreate.length} urgent`;
+  },
   "Palette.swift matches Helpy's SCSS": async () => {
     const swift = swiftPalette(readFileSync(join(repo, "Widget/Palette.swift"), "utf8"));
     const helpy = helpyPalette();
@@ -481,7 +537,7 @@ const timingCases = {
     const probe = `${TASKS_PATH}/00000000-bridge-timing-probe.md`;
     const startedAt = performance.now();
     const memory = new MemoryVault([""], { [probe]: note({ type: "task", name: "Sonde du pont", status: "todo", scheduled: localDate(frozenNow) }) });
-    const { bridge } = await bootTasks(memory);
+    const { bridge } = await bootObsidianBridge(memory, "createTaskBridge");
     await bridge.start(probe);
     assert.notEqual(await bridge.refresh(), null, "sidecarIndex.refresh() returned null");
     const ms = Math.round(performance.now() - startedAt);
