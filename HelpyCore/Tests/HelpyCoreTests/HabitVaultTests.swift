@@ -25,6 +25,25 @@ final class HabitVaultTests: XCTestCase {
         XCTAssertEqual(progress.map(\.done), [2, 0, 0])
     }
 
+    func testATapCountsAHabitHelpyDoesNotFillItself() throws {
+        let (vault, root) = try Fixtures.vault([todayPath: Fixtures.note(habits: ["reading: 1"])])
+        try vault.tap("reading")
+        let text = try String(contentsOf: root.appendingPathComponent(todayPath), encoding: .utf8)
+        XCTAssertEqual(text, Fixtures.note(habits: ["reading: 2"]))
+    }
+
+    func testATapOnAHabitHelpyFillsItselfWritesNothing() throws {
+        let note = Fixtures.note(habits: ["cards:", "  version: 1"])
+        let (vault, root) = try Fixtures.vault([todayPath: note])
+        try vault.tap("cards")
+        XCTAssertEqual(try String(contentsOf: root.appendingPathComponent(todayPath), encoding: .utf8), note)
+    }
+
+    func testATapOnAHabitHelpyDoesNotKnowFailsLoud() throws {
+        let (vault, _) = try Fixtures.vault([todayPath: Fixtures.note(habits: [])])
+        XCTAssertThrowsError(try vault.tap("yoga")) { XCTAssertEqual($0 as? HelpyError, .helpyCodeFailed("Habitude inconnue: yoga")) }
+    }
+
     func testHelpysOwnErrorReachesTheTileAsItsMessage() throws {
         let (vault, _) = try Fixtures.vault([:])
         XCTAssertThrowsError(try vault.bump("reading")) { XCTAssertEqual($0 as? HelpyError, .helpyCodeFailed("Note du jour introuvable")) }

@@ -69,4 +69,13 @@ extension HelpyRuntime {
     func increment(_ name: String) throws {
         _ = try call("increment", [name])
     }
+
+    /// `isAutomatic(name)`: whether Helpy fills the habit itself (Anki's), so no tap counts it.
+    func isAutomatic(_ name: String) throws -> Bool {
+        let answer = try call("isAutomatic", [name])
+        guard answer.isBoolean else {
+            throw HelpyError.helpyCodeFailed("isAutomatic : \(answer) n’est pas un booléen")
+        }
+        return answer.toBool()
+    }
 }

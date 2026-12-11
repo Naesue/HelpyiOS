@@ -390,6 +390,12 @@ const cases = {
     await action.increment("stretch");
     assert.equal(notes.get(todayPath).stretch, 0);
   },
+  "a tap asks Helpy which habit it fills itself": async () => {
+    const { action } = await bootAt(wednesdayNight, {});
+    assert.equal(await action.isAutomatic("cards"), true);
+    assert.equal(await action.isAutomatic("reading"), false);
+    await assert.rejects(action.isAutomatic("yoga"), /inconnue/);
+  },
   "automatic, unknown and note-less bumps are refused": async () => {
     const { action } = await bootAt(wednesdayNight, {});
     await assert.rejects(action.increment("cards"), /automatique/);

@@ -78,7 +78,8 @@ enum Fixtures {
     /// - `yaml` reads the flat frontmatter tests write (`key: value` lines and `- item` lists),
     ///   refuses any schema but the core one, throws `YAMLException` as js-yaml does, and records
     ///   each text it parses in `parsedYAML`.
-    /// - `createHabitBridge` counts and bumps habits in `Journal/2.md`.
+    /// - `createHabitBridge` counts and bumps habits in `Journal/2.md`, and calls a habit marked
+    ///   `auto` automatic.
     /// - `createTaskBridge` writes a note's frontmatter through Obsidian's `processFrontMatter`,
     ///   and its refresh publishes `Fake/next-index.json` as the index, or nothing when the vault
     ///   has none, as Helpy does off the iPhone.
@@ -123,6 +124,11 @@ enum Fixtures {
           async increment(name) {
             if (!host.exists(today)) throw new Error("Note du jour introuvable");
             host.writeHabit(today, name, valueOf(name) + 1);
+          },
+          async isAutomatic(name) {
+            const habit = JSON.parse(host.sidecar).habits.definitions.find((definition) => definition.name === name);
+            if (!habit) throw new Error(`Habitude inconnue: ${name}`);
+            return habit.auto === true;
           },
         };
       }
