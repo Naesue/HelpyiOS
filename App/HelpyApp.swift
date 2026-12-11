@@ -28,8 +28,10 @@ struct VaultScreen: View {
                 } footer: {
                     Text("Choisis le dossier de ton coffre Obsidian : celui qui contient le dossier _app.")
                 }
-                if let failure = model.failure {
-                    Section("Erreur") { Text(failure).foregroundStyle(.red) }
+                if !model.failures.isEmpty {
+                    Section("Erreur") {
+                        ForEach(model.failures, id: \.self) { Text($0).foregroundStyle(.red) }
+                    }
                 }
                 Section("Habitudes du jour") {
                     ForEach(model.habits) { habit in HabitRow(habit: habit) { model.bump(habit) } }
@@ -38,7 +40,12 @@ struct VaultScreen: View {
             }
             .navigationTitle("Helpy")
             .fileImporter(isPresented: $isPicking, allowedContentTypes: [.folder]) { model.choose($0) }
-            .onChange(of: scenePhase, initial: true) { if scenePhase == .active { model.reload() } }
+            .onChange(of: scenePhase, initial: true) {
+                if scenePhase == .active {
+                    model.reload()
+                    model.syncReminders()
+                }
+            }
             .onOpenURL { model.forward($0) }
         }
     }
@@ -79,6 +86,10 @@ struct HabitRow: View {
 final class VaultScreenModel {
     var habits: [HabitProgress] = []
     var failure: String?
+    /// Kept apart, so a habit refresh never clears a sync's failure.
+    var reminderFailure: String?
+
+    var failures: [String] { [failure, reminderFailure].compactMap { $0 } }
 
     func choose(_ picked: Result<URL, Error>) {
         refresh {
@@ -93,6 +104,19 @@ final class VaultScreenModel {
 
     func reload() {
         refresh(Self.currentProgress)
+    }
+
+    /// The « Helpy » list of Reminders follows Helpy's plan each time the app opens. The first time,
+    /// iOS asks her for access to Reminders.
+    func syncReminders() {
+        Task { @MainActor in
+            do {
+                _ = try await PhoneReminders.sync()
+                reminderFailure = nil
+            } catch {
+                reminderFailure = HelpyError.describe(error)
+            }
+        }
     }
 
     /// A task tile's link: Obsidian opens the task, since a widget cannot open `obsidian://` itself.

@@ -72,7 +72,7 @@ enum Fixtures {
     static let bridgePath = "_app/helpy-ios-bridge.js"
 
     /// A stand-in for the bundle Helpy builds for JavaScriptCore: the same global
-    /// `HelpyIOSBridge`, its three bridges over the same ports, and a `yaml`, with none of Helpy's
+    /// `HelpyIOSBridge`, its bridges over the same ports, and a `yaml`, with none of Helpy's
     /// rules. Those run against the real bundle in `scripts/check-helpy-bridge.mjs`.
     ///
     /// - `yaml` reads the flat frontmatter tests write (`key: value` lines and `- item` lists),
@@ -85,6 +85,8 @@ enum Fixtures {
     ///   has none, as Helpy does off the iPhone.
     /// - `createTaskFieldBridge` answers -7 for a missing importance, a value no Swift default
     ///   would give.
+    /// - `createReminderBridge`'s diff appends what it was given to `Fake/reminders-seen.json` and
+    ///   answers the next diff of `Fake/reminder-diffs.json`, one per boot.
     static let bridge = #"""
     var HelpyIOSBridge = (() => {
       class YAMLException extends Error {}
@@ -159,7 +161,26 @@ enum Fixtures {
         return { importance: async (meta) => JSON.parse(meta).importance ?? -7 };
       }
 
-      return { yaml: { YAMLException, CORE_SCHEMA, load }, createHabitBridge, createTaskBridge, createTaskFieldBridge };
+      function createReminderBridge(obsidian, platform) {
+        if (!obsidian?.app || typeof platform?.log !== "function") throw new Error("stand-in: no shim or platform");
+        const { adapter } = obsidian.app.vault;
+        return {
+          diff: async (reminders, writer) => {
+            const seenPath = "Fake/reminders-seen.json";
+            const seen = (await adapter.exists(seenPath)) ? JSON.parse(await adapter.read(seenPath)) : [];
+            await adapter.write(seenPath, JSON.stringify([...seen, { reminders, writer }]));
+            return JSON.parse(await adapter.read("Fake/reminder-diffs.json"))[seen.length];
+          },
+        };
+      }
+
+      return {
+        yaml: { YAMLException, CORE_SCHEMA, load },
+        createHabitBridge,
+        createTaskBridge,
+        createTaskFieldBridge,
+        createReminderBridge,
+      };
     })();
     """#
 
@@ -185,6 +206,13 @@ enum Fixtures {
         indexes["Fake/next-index.json"] = nextIndex
         let root = try write([bridgePath: bridge].merging(indexes) { $1 }.merging(files) { $1 })
         return (TaskVault(root: root, cacheFolder: try cacheFolder()), root)
+    }
+
+    /// A throwaway vault for `ReminderSync`: `taskBridgeVault`, plus the diffs the stand-in
+    /// reminder bridge answers, one per pass.
+    static func reminderVault(diffs: [[String: Any]], _ files: [String: String]) throws -> (TaskVault, URL) {
+        let answers = String(decoding: try JSONSerialization.data(withJSONObject: diffs), as: UTF8.self)
+        return try taskBridgeVault(files.merging(["Fake/reminder-diffs.json": answers]) { $1 })
     }
 
     /// A throwaway vault for `TaskFieldBridge`.

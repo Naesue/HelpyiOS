@@ -30,6 +30,14 @@ public enum HelpyError: LocalizedError, Equatable {
     case linkAmbiguous(name: String, paths: [String])
     case signingProfileMissing
     case signingProfileUnreadable(String)
+    case remindersAccessDenied
+    case remindersUnreadable
+    case reminderListAmbiguous(Int)
+    case reminderListUncreatable
+    case reminderMissing(String)
+    case reminderMomentUnreadable(String)
+    case reminderDiffUnreadable(String)
+    case urgentReminderLookedUp(String)
 
     public var errorDescription: String? { message }
 
@@ -64,6 +72,16 @@ public enum HelpyError: LocalizedError, Equatable {
         case .linkAmbiguous(let name, let paths): return "Le lien « \(name) » désigne plusieurs notes : \(paths.joined(separator: ", "))."
         case .signingProfileMissing: return "Aucun profil de signature dans l’app : réinstalle-la avec iloader."
         case .signingProfileUnreadable(let detail): return "Profil de signature illisible : \(detail)."
+        case .remindersAccessDenied:
+            return "Helpy n’a pas accès à Rappels : autorise-le dans Réglages → Confidentialité et sécurité → Rappels."
+        case .remindersUnreadable: return "Rappels n’a pas rendu la liste « Helpy »."
+        case .reminderListAmbiguous(let count): return "Rappels a \(count) listes « Helpy » : garde-n’en qu’une."
+        case .reminderListUncreatable: return "Rappels n’a pas de compte où créer la liste « Helpy »."
+        case .reminderMissing(let id): return "Le rappel \(id) a quitté la liste « Helpy » pendant la synchronisation."
+        case .reminderMomentUnreadable(let moment): return "Helpy a donné un moment de rappel illisible : « \(moment) »."
+        case .reminderDiffUnreadable(let detail): return "Réponse illisible de createReminderBridge.diff : \(detail)"
+        case .urgentReminderLookedUp(let keys):
+            return "Raccourcis a cherché un rappel urgent (\(keys)) : prends-les dans le résultat de « Synchroniser les rappels »."
         }
     }
 
