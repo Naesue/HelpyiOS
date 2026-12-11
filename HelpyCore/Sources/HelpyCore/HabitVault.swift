@@ -28,6 +28,14 @@ public struct HabitVault {
         return try progress(of: sidecar, from: runtime)
     }
 
+    /// A tile's tap: Helpy counts the habit, unless Helpy fills it itself (Anki's). Then there
+    /// is nothing to write, and the redraw that follows every tap refreshes the widget.
+    public func tap(_ name: String) throws {
+        let runtime = try runtime(Sidecar.read(from: files))
+        guard try !runtime.isAutomatic(name) else { return }
+        try runtime.increment(name)
+    }
+
     func runtime(_ sidecar: Sidecar) throws -> HelpyRuntime {
         try HelpyRuntime(host: HabitHost(files: files, sidecarText: sidecar.text))
     }
