@@ -42,6 +42,8 @@ struct ReminderBridge {
 struct ReminderDiff: Decodable {
     let creates: [WantedReminder]
     let updates: [Update]
+    /// The reminders whose rappels did not change while their task did: only their key line moves.
+    let restamps: [Restamp]
     let removals: [Removal]
     /// The tasks a ticked reminder completes.
     let completions: [Completion]
@@ -53,6 +55,14 @@ struct ReminderDiff: Decodable {
     struct Update: Decodable {
         let id: String
         let reminder: WantedReminder
+    }
+
+    struct Restamp: Decodable, Equatable {
+        let id: String
+        let uuid: String
+        let slot: String
+        /// The reminder's whole new notes: her lines above kept, the key line replaced.
+        let notes: String
     }
 
     struct Removal: Decodable {

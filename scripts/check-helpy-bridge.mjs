@@ -295,7 +295,7 @@ const LOCAL_MOMENT = /^\d{4}-\d\d-\d\dT\d\d:\d\d$/;
 /// Every field ReminderBridge.swift decodes, in the shape it decodes: a change is lost, or
 /// fails the phone's sync, when Helpy renames or retypes one.
 function assertPhoneDecodes(changes) {
-  const lists = ["creates", "updates", "removals", "completions", "urgentToCreate", "errors"];
+  const lists = ["creates", "updates", "restamps", "removals", "completions", "urgentToCreate", "errors"];
   assert.deepEqual(lists.filter((list) => !Array.isArray(changes[list])), [], `not lists in ${JSON.stringify(changes)}`);
   const wanted = [...changes.creates, ...changes.urgentToCreate, ...changes.updates.map((update) => update.reminder)];
   for (const reminder of wanted) {
@@ -306,6 +306,10 @@ function assertPhoneDecodes(changes) {
   }
   for (const { id } of [...changes.updates, ...changes.removals]) assert.equal(typeof id, "string", "an update or removal without its id");
   for (const { uuid } of changes.removals) assert.equal(typeof uuid, "string", "a removal without its task's uuid");
+  for (const restamp of changes.restamps) {
+    const shape = ["id", "uuid", "slot", "notes"].every((field) => typeof restamp[field] === "string");
+    assert.ok(shape, `a restamp ReminderBridge.swift cannot read: ${JSON.stringify(restamp)}`);
+  }
   for (const { path } of changes.completions) assert.equal(typeof path, "string", "a completion without its path");
   for (const error of changes.errors) {
     const shape = ["uuid", "path", "why"].every((field) => typeof error[field] === "string");
@@ -509,6 +513,22 @@ const cases = {
     assertPhoneDecodes(ticked);
     assert.deepEqual(ticked.completions.map(({ path }) => path), [task]);
     assert.deepEqual(memory.windowReaches.filter((text) => /^window\s*\??\.\s*customJS/.test(text)), [], "window.customJS reached");
+  },
+  "a task edit that leaves its rappels alone restamps its reminder in place, her notes kept": async () => {
+    frozenNow = morning;
+    const today = localDate(morning);
+    const task = `${TASKS_PATH}/rappel restamp task.md`;
+    const fields = { type: "task", name: "Écrire", status: "todo", scheduled: `${today}T14:00`, reminders: [rappel("-PT15M")] };
+    const memory = new MemoryVault(["_app"], { [task]: note({ ...fields, dateModified: "2026-12-02T08:00:00.000Z" }) });
+    const [created] = (await reminderDiff(memory, [])).creates;
+    memory.add(task, note({ ...fields, dateModified: "2026-12-02T09:00:00.000Z" }));
+    const listed = { id: "r1", notes: `Apporter le stylo\n${created.notes}`, isCompleted: false };
+    const changes = await reminderDiff(memory, [listed]);
+    assertPhoneDecodes(changes);
+    const keyLine = `helpy:rappel restamp task:normal:${RealDate.parse("2026-12-02T09:00:00.000Z")}:${created.notes.split(":").at(-1)}`;
+    assert.deepEqual(changes.restamps, [{ id: "r1", uuid: "rappel restamp task", slot: "normal", notes: `Apporter le stylo\n${keyLine}` }]);
+    const others = ["creates", "updates", "removals", "urgentToCreate", "completions", "errors"].filter((list) => changes[list].length);
+    assert.deepEqual(others, [], "a restamp came with other changes");
   },
   "an unreadable rappel is an error the phone reads, its reminder left alone, every other task still rings": async () => {
     frozenNow = morning;

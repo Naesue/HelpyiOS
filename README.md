@@ -9,7 +9,7 @@ The iPhone app and home-screen widgets for a Helpy Obsidian vault. The first wid
 
 ## Raccourci Rappels
 
-Every « Rappel » of a Helpy task rings as an Apple reminder in the « Helpy » list. The app writes one reminder per task for its normal rappels; an urgent rappel is its own Urgent reminder, which only Shortcuts can create. The PC writes the same list through iCloud (Helpy's `ReminderCloudWriter`); both apply Helpy's one diff, so a phone whose vault is behind never undoes a PC change. A reminder ticked in Rappels marks its task done at the next sync.
+Every « Rappel » of a Helpy task rings as an Apple reminder in the « Helpy » list. The app writes one reminder per task for its normal rappels; an urgent rappel is its own Urgent reminder, which only Shortcuts can create. The PC writes the same list through iCloud (Helpy's `ReminderCloudWriter`); both apply Helpy's one diff, so a phone whose vault is behind never undoes a PC change. A reminder ticked in Rappels marks its task done at the next sync. A task edit that leaves its rappels alone only rewrites the key line of its reminders, in place, so one already delivered or snoozed stays as it is.
 
 The sync runs each time the app opens, and through the action « Synchroniser les rappels », which this personal automation runs each time Obsidian closes:
 

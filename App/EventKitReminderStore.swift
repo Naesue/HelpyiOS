@@ -69,6 +69,14 @@ final class EventKitReminderStore: ReminderStore {
         try save(content, into: reminder(id))
     }
 
+    /// Read afresh rather than from `listed`, which still holds a reminder she deleted since the
+    /// read: EventKit answers none for it.
+    func restamp(_ id: String, notes: String) throws {
+        guard let reminder = store.calendarItem(withIdentifier: id) as? EKReminder else { throw HelpyError.reminderMissing(id) }
+        reminder.notes = notes
+        try store.save(reminder, commit: false)
+    }
+
     func remove(_ id: String) throws {
         try store.remove(reminder(id), commit: false)
     }
