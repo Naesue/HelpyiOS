@@ -1,4 +1,5 @@
 import Foundation
+import os
 
 /// The « Helpy » list of Apple Reminders, as `ReminderSync` writes it: EventKit in the app
 /// (`EventKitReminderStore`), a fake in the tests. Writes wait for `commit`.
@@ -8,6 +9,9 @@ public protocol ReminderStore {
     func reminders() throws -> [ListedReminder]
     func create(_ content: ReminderContent) throws
     func update(_ id: String, to content: ReminderContent) throws
+    /// Sets only the notes of the same reminder: a delivered or snoozed one stays as it is. One
+    /// gone from the list since the read throws `HelpyError.reminderMissing`.
+    func restamp(_ id: String, notes: String) throws
     func remove(_ id: String) throws
     func commit() throws
 }
@@ -66,7 +70,8 @@ public struct ReminderSyncOutcome: Equatable, Sendable {
 /// `urgentToCreate`, and only the Shortcut can create it again, Urgent.
 public enum ReminderSyncTrigger: Sendable {
     /// The app opening: it keeps every reminder of a task with an urgent rappel to create and
-    /// returns none, leaving them to the Shortcut's next run.
+    /// returns none, leaving them to the Shortcut's next run. It restamps urgent reminders too,
+    /// since setting notes needs no Shortcut.
     case appOpened
     /// « Synchroniser les rappels »: the whole diff, its urgent rappels returned for the Shortcut.
     case shortcut
@@ -104,11 +109,20 @@ public struct ReminderSync {
     let vault: TaskVault
     /// Reads Helpy's local moments in the phone's time zone.
     let calendar: Calendar
+    /// Where a restamp of a reminder gone since the read is reported: the unified log in the app.
+    let logError: (String) -> Void
 
     public init(store: ReminderStore, vault: TaskVault, calendar: Calendar = .current) {
+        self.init(store: store, vault: vault, calendar: calendar) {
+            Logger(subsystem: "HelpyCore", category: "Rappels").error("\($0, privacy: .public)")
+        }
+    }
+
+    init(store: ReminderStore, vault: TaskVault, calendar: Calendar, logError: @escaping (String) -> Void) {
         self.store = store
         self.vault = vault
         self.calendar = calendar
+        self.logError = logError
     }
 
     public func run(_ trigger: ReminderSyncTrigger) throws -> ReminderSyncOutcome {
@@ -133,8 +147,19 @@ public struct ReminderSync {
         let creates = try diff.creates.map { try content(of: $0) }
         for removal in removals { try store.remove(removal.id) }
         for (id, content) in updates { try store.update(id, to: content) }
+        for restamp in diff.restamps { try apply(restamp) }
         for reminder in creates { try store.create(reminder) }
         try store.commit()
+    }
+
+    /// A reminder she deleted since the read has no key line left to move: the next pass reads
+    /// the list without it, and the other changes still land.
+    private func apply(_ restamp: ReminderDiff.Restamp) throws {
+        do {
+            try store.restamp(restamp.id, notes: restamp.notes)
+        } catch HelpyError.reminderMissing(let id) {
+            logError(HelpyError.reminderMissing(id).message)
+        }
     }
 
     private func content(of reminder: WantedReminder) throws -> ReminderContent {

@@ -17,10 +17,15 @@ final class ReminderSyncTests: XCTestCase {
          "time": time.map { $0 as Any } ?? NSNull(), "alarms": alarms, "stamp": 1_764_748_800_000, "fingerprint": "0a1b2c3d", "notes": notes]
     }
 
-    static func diff(creates: [[String: Any]] = [], updates: [[String: Any]] = [], removals: [[String: Any]] = [],
+    static func diff(creates: [[String: Any]] = [], updates: [[String: Any]] = [], restamps: [[String: Any]] = [], removals: [[String: Any]] = [],
                      completions: [[String: Any]] = [], urgentToCreate: [[String: Any]] = [], errors: [[String: Any]] = []) -> [String: Any] {
-        ["creates": creates, "updates": updates, "removals": removals, "completions": completions, "urgentToCreate": urgentToCreate, "errors": errors]
+        ["creates": creates, "updates": updates, "restamps": restamps, "removals": removals, "completions": completions,
+         "urgentToCreate": urgentToCreate, "errors": errors]
     }
+
+    /// The key line « Écrire » had before its last edit, which left its rappels alone.
+    static let olderKey = "helpy:abc:normal:1764662400000:0a1b2c3d"
+    static let olderUrgentKey = "helpy:abc:-PT15M:1764662400000:99aa88bb"
 
     static let urgentKey = "helpy:abc:-PT15M:1764748800000:99aa88bb"
 
@@ -72,6 +77,55 @@ final class ReminderSyncTests: XCTestCase {
         let (_, store, _) = try sync([Self.diff(removals: [["id": "r1", "uuid": "abc", "slot": "normal"]])], listed: listed)
         XCTAssertEqual(store.removed, ["r1"])
         XCTAssertEqual(store.commits, 1)
+    }
+
+    func testARestampSetsOnlyTheNotesOfTheSameReminder() throws {
+        let listed = [ListedReminder(id: "r1", notes: "Apporter le stylo\n\(Self.olderKey)", isCompleted: false)]
+        let notes = "Apporter le stylo\n\(Self.key)"
+        let (_, store, _) = try sync([Self.diff(restamps: [["id": "r1", "uuid": "abc", "slot": "normal", "notes": notes]])], listed: listed)
+        XCTAssertEqual(store.restamped, [FakeReminderStore.Restamp(id: "r1", notes: notes)])
+        XCTAssertEqual(store.updated, [])
+        XCTAssertEqual(store.removed, [])
+        XCTAssertEqual(store.created, [])
+        XCTAssertEqual(store.commits, 1)
+    }
+
+    func testTheAppOpeningRestampsAnUrgentReminderWithoutTheShortcut() throws {
+        let listed = [ListedReminder(id: "urgent", notes: Self.olderUrgentKey, isCompleted: false)]
+        let restamp: [String: Any] = ["id": "urgent", "uuid": "abc", "slot": "-PT15M", "notes": Self.urgentKey]
+        let (outcome, store, _) = try sync([Self.diff(restamps: [restamp])], listed: listed, trigger: .appOpened)
+        XCTAssertEqual(store.restamped, [FakeReminderStore.Restamp(id: "urgent", notes: Self.urgentKey)])
+        XCTAssertEqual(store.removed, [])
+        XCTAssertEqual(store.created, [])
+        XCTAssertEqual(outcome.urgentToCreate, [])
+    }
+
+    func testARestampOfAReminderGoneSinceTheReadLogsOneErrorAndTheRestStillApply() throws {
+        let listed = [
+            ListedReminder(id: "gone", notes: Self.olderUrgentKey, isCompleted: false),
+            ListedReminder(id: "r1", notes: Self.olderKey, isCompleted: false),
+            ListedReminder(id: "old", notes: "helpy:def:normal:1764748800000:0a1b2c3d", isCompleted: false),
+        ]
+        let diff = Self.diff(creates: [Self.wanted()],
+                             restamps: [["id": "gone", "uuid": "abc", "slot": "-PT15M", "notes": Self.urgentKey],
+                                        ["id": "r1", "uuid": "abc", "slot": "normal", "notes": Self.key]],
+                             removals: [["id": "old", "uuid": "def", "slot": "normal"]])
+        let (vault, _) = try Fixtures.reminderVault(diffs: [diff], [Self.path: Self.task])
+        let store = FakeReminderStore(listed, vanished: ["gone"])
+        var logged: [String] = []
+        _ = try ReminderSync(store: store, vault: vault, calendar: Fixtures.calendar) { logged.append($0) }.run(.shortcut)
+        XCTAssertEqual(logged, [HelpyError.reminderMissing("gone").message])
+        XCTAssertEqual(store.restamped, [FakeReminderStore.Restamp(id: "r1", notes: Self.key)])
+        XCTAssertEqual(store.removed, ["old"])
+        XCTAssertEqual(store.created.count, 1)
+        XCTAssertEqual(store.commits, 1)
+    }
+
+    func testABridgeDiffCarryingRestampsDecodes() throws {
+        let restamp: [String: Any] = ["id": "r1", "uuid": "Écrire la lettre", "slot": "normal", "notes": "Apporter le stylo\nhelpy:Écrire la lettre:normal:1764748800000:0a1b2c3d"]
+        let diff = try JSONDecoder().decode(ReminderDiff.self, from: JSONSerialization.data(withJSONObject: Self.diff(restamps: [restamp])))
+        XCTAssertEqual(diff.restamps, [ReminderDiff.Restamp(id: "r1", uuid: "Écrire la lettre", slot: "normal",
+                                                            notes: "Apporter le stylo\nhelpy:Écrire la lettre:normal:1764748800000:0a1b2c3d")])
     }
 
     func testAnUrgentRappelGoesToTheShortcutNeverToTheList() throws {
@@ -225,19 +279,34 @@ final class FakeReminderStore: ReminderStore {
         let content: ReminderContent
     }
 
+    struct Restamp: Equatable {
+        let id: String
+        let notes: String
+    }
+
     let listed: [ListedReminder]
+    /// The listed reminders she deletes between the read and the writes.
+    let vanished: Set<String>
     private(set) var created: [ReminderContent] = []
     private(set) var updated: [Update] = []
+    private(set) var restamped: [Restamp] = []
     private(set) var removed: [String] = []
     private(set) var commits = 0
 
-    init(_ listed: [ListedReminder]) {
+    init(_ listed: [ListedReminder], vanished: Set<String> = []) {
         self.listed = listed
+        self.vanished = vanished
     }
 
     func reminders() throws -> [ListedReminder] { listed }
     func create(_ content: ReminderContent) throws { created.append(content) }
     func update(_ id: String, to content: ReminderContent) throws { updated.append(Update(id: id, content: content)) }
+
+    func restamp(_ id: String, notes: String) throws {
+        guard !vanished.contains(id) else { throw HelpyError.reminderMissing(id) }
+        restamped.append(Restamp(id: id, notes: notes))
+    }
+
     func remove(_ id: String) throws { removed.append(id) }
     func commit() throws { commits += 1 }
 }
@@ -276,6 +345,7 @@ final class SharedReminderList: ReminderStore, @unchecked Sendable {
     }
 
     func update(_ id: String, to content: ReminderContent) throws { XCTFail("no update expected, got \(id)") }
+    func restamp(_ id: String, notes: String) throws { XCTFail("no restamp expected, got \(id)") }
     func remove(_ id: String) throws { XCTFail("no removal expected, got \(id)") }
     func commit() throws {}
 }
