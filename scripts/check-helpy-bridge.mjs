@@ -295,17 +295,22 @@ const LOCAL_MOMENT = /^\d{4}-\d\d-\d\dT\d\d:\d\d$/;
 /// Every field ReminderBridge.swift decodes, in the shape it decodes: a change is lost, or
 /// fails the phone's sync, when Helpy renames or retypes one.
 function assertPhoneDecodes(changes) {
-  const lists = ["creates", "updates", "removals", "completions", "urgentToCreate"];
+  const lists = ["creates", "updates", "removals", "completions", "urgentToCreate", "errors"];
   assert.deepEqual(lists.filter((list) => !Array.isArray(changes[list])), [], `not lists in ${JSON.stringify(changes)}`);
   const wanted = [...changes.creates, ...changes.urgentToCreate, ...changes.updates.map((update) => update.reminder)];
   for (const reminder of wanted) {
-    const shape = ["path", "title", "date", "notes"].every((field) => typeof reminder[field] === "string")
+    const shape = ["uuid", "path", "title", "date", "notes"].every((field) => typeof reminder[field] === "string")
       && (reminder.time === null || typeof reminder.time === "string")
       && Array.isArray(reminder.alarms) && reminder.alarms.every((alarm) => LOCAL_MOMENT.test(alarm));
     assert.ok(shape, `a reminder ReminderBridge.swift cannot read: ${JSON.stringify(reminder)}`);
   }
   for (const { id } of [...changes.updates, ...changes.removals]) assert.equal(typeof id, "string", "an update or removal without its id");
+  for (const { uuid } of changes.removals) assert.equal(typeof uuid, "string", "a removal without its task's uuid");
   for (const { path } of changes.completions) assert.equal(typeof path, "string", "a completion without its path");
+  for (const error of changes.errors) {
+    const shape = ["uuid", "path", "why"].every((field) => typeof error[field] === "string");
+    assert.ok(shape, `an error ReminderBridge.swift cannot read: ${JSON.stringify(error)}`);
+  }
 }
 
 const rappel = (offset, isUrgent = false) => ({ type: "relative", relatedTo: "scheduled", offset, ...(isUrgent ? { urgent: true } : {}) });
