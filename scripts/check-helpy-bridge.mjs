@@ -510,6 +510,28 @@ const cases = {
     assert.deepEqual(ticked.completions.map(({ path }) => path), [task]);
     assert.deepEqual(memory.windowReaches.filter((text) => /^window\s*\??\.\s*customJS/.test(text)), [], "window.customJS reached");
   },
+  "an unreadable rappel is an error the phone reads, its reminder left alone, every other task still rings": async () => {
+    frozenNow = morning;
+    const today = localDate(morning);
+    const readable = `${TASKS_PATH}/rappel-task.md`;
+    const unreadable = `${TASKS_PATH}/unreadable-rappel-task.md`;
+    const memory = new MemoryVault(["_app"], {
+      [readable]: note({ type: "task", name: "Écrire", status: "todo", scheduled: `${today}T14:00`, dateModified: "2026-12-02T08:00:00.000Z", reminders: [rappel("-PT15M")] }),
+      [unreadable]: note({ type: "task", name: "Relire", status: "todo", scheduled: `${today}T16:00`, dateModified: "2026-12-02T08:00:00.000Z", reminders: [rappel("demain")] }),
+    });
+    const keyed = { id: "unreadable-keyed", notes: `Relire\nhelpy:unreadable-rappel-task:normal:${RealDate.parse("2026-12-01T08:00:00.000Z")}:0000abcd`, isCompleted: false };
+    const changes = await reminderDiff(memory, [keyed]);
+    assertPhoneDecodes(changes);
+    assert.deepEqual(changes.errors.map(({ uuid, path }) => ({ uuid, path })), [{ uuid: "unreadable-rappel-task", path: unreadable }]);
+    assert.match(changes.errors[0].why, /demain/);
+    const touched = [
+      ...["creates", "urgentToCreate", "completions"].flatMap((list) => changes[list].map(({ uuid }) => [list, uuid])),
+      ...changes.updates.map(({ id, reminder }) => ["updates", id, reminder.uuid]),
+      ...changes.removals.map(({ id, uuid }) => ["removals", id, uuid]),
+    ].filter((entry) => entry.includes(keyed.id) || entry.includes("unreadable-rappel-task"));
+    assert.deepEqual(touched, [], "the unreadable task's reminder was changed");
+    assert.deepEqual(changes.creates.map(({ path, time, alarms }) => ({ path, time, alarms })), [{ path: readable, time: "14:00", alarms: [`${today}T13:45`] }]);
+  },
   "the reminder diff reads every task note of the vault": async () => {
     frozenNow = new RealDate();
     const changes = await reminderDiff(new MemoryVault([TASKS_PATH, "_app"]), []);
