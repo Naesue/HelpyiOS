@@ -37,12 +37,26 @@ final class EventKitReminderStore: ReminderStore {
         return list
     }
 
+    /// Every open reminder, and those ticked in this window only, as Helpy's contract reads them
+    /// (the PC's `TICKED_DAYS_READ`): the list's whole history is never fetched.
+    static let tickedReadWindow: TimeInterval = 30 * 24 * 60 * 60
+
     func reminders() throws -> [ListedReminder] {
-        let fetch = ReminderFetch()
-        _ = store.fetchReminders(matching: store.predicateForReminders(in: [list])) { fetch.finish($0) }
-        guard let found = fetch.wait() else { throw HelpyError.remindersUnreadable }
+        let open = try fetch(store.predicateForIncompleteReminders(withDueDateStarting: nil, ending: nil, calendars: [list]))
+        let tickedSince = Date(timeIntervalSinceNow: -Self.tickedReadWindow)
+        let ticked = try fetch(store.predicateForCompletedReminders(withCompletionDateStarting: tickedSince, ending: nil, calendars: [list]))
+        // Read open first: one ticked between the two reads comes back in both, and counts once, ticked.
+        let tickedIds = Set(ticked.map(\.calendarItemIdentifier))
+        let found = open.filter { !tickedIds.contains($0.calendarItemIdentifier) } + ticked
         listed = Dictionary(uniqueKeysWithValues: found.map { ($0.calendarItemIdentifier, $0) })
         return found.map { ListedReminder(id: $0.calendarItemIdentifier, notes: $0.notes, isCompleted: $0.isCompleted) }
+    }
+
+    private func fetch(_ predicate: NSPredicate) throws -> [EKReminder] {
+        let answer = ReminderFetch()
+        _ = store.fetchReminders(matching: predicate) { answer.finish($0) }
+        guard let found = answer.wait() else { throw HelpyError.remindersUnreadable }
+        return found
     }
 
     func create(_ content: ReminderContent) throws {

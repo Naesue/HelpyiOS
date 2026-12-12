@@ -3,7 +3,8 @@ import Foundation
 /// The « Helpy » list of Apple Reminders, as `ReminderSync` writes it: EventKit in the app
 /// (`EventKitReminderStore`), a fake in the tests. Writes wait for `commit`.
 public protocol ReminderStore {
-    /// Every reminder of the list, ticked ones included.
+    /// Every open reminder of the list, and the ticked ones Helpy's contract reads (EventKit's
+    /// store: those ticked in the last 30 days).
     func reminders() throws -> [ListedReminder]
     func create(_ content: ReminderContent) throws
     func update(_ id: String, to content: ReminderContent) throws
@@ -37,7 +38,7 @@ public struct ReminderContent: Equatable {
 }
 
 /// An urgent rappel for the Shortcut to create, Urgent, with `key` as its notes.
-public struct UrgentReminder: Equatable {
+public struct UrgentReminder: Equatable, Sendable {
     public let title: String
     /// When it rings: the day's first minute for an all-day one.
     public let moment: Date
@@ -45,16 +46,59 @@ public struct UrgentReminder: Equatable {
     public let key: String
 }
 
-public struct ReminderSyncOutcome: Equatable {
+/// A task with a rappel Helpy cannot read, as Helpy's diff names it: its reminders stay as they
+/// are, and every other task still syncs.
+public struct ReminderTaskError: Decodable, Equatable, Sendable {
+    public let uuid: String
+    public let path: String
+    /// Helpy's sentence, naming the task.
+    public let why: String
+}
+
+public struct ReminderSyncOutcome: Equatable, Sendable {
     public let urgentToCreate: [UrgentReminder]
     /// The tasks a ticked reminder completed.
     public let completedTasks: Int
+    public let errors: [ReminderTaskError]
+}
+
+/// What runs a sync. On the phone an urgent rappel that changes is removed, then listed in
+/// `urgentToCreate`, and only the Shortcut can create it again, Urgent.
+public enum ReminderSyncTrigger: Sendable {
+    /// The app opening: it keeps every reminder of a task with an urgent rappel to create and
+    /// returns none, leaving them to the Shortcut's next run.
+    case appOpened
+    /// « Synchroniser les rappels »: the whole diff, its urgent rappels returned for the Shortcut.
+    case shortcut
+}
+
+/// Runs the phone's syncs one after the other. The app opening and the Shortcut can start one
+/// together: two syncs reading one list would complete a ticked task twice (a recurring task then
+/// jumps two occurrences) and create each missing reminder twice. Each waits for the syncs queued
+/// before it to end, failed or not, then reads the list afresh.
+public actor ReminderSyncQueue {
+    /// The queue every sync of the app's process goes through.
+    public static let phone = ReminderSyncQueue()
+
+    private var last: Task<Void, Never>?
+
+    /// Runs `sync` off the main thread once the sync queued before it has ended.
+    public func run<Outcome: Sendable>(_ sync: @escaping @Sendable () async throws -> Outcome) async throws -> Outcome {
+        let previous = last
+        let current = Task.detached { () async throws -> Outcome in
+            _ = await previous?.value
+            return try await sync()
+        }
+        last = Task.detached { _ = await current.result }
+        return try await current.value
+    }
 }
 
 /// One sync of the « Helpy » list with Helpy's reminder plan, on the phone alone: Helpy's diff
 /// says what changes (`ReminderBridge`), this applies it. A ticked reminder completes its task
 /// through Helpy's own done (`TaskActions`); a second pass then takes that task's other reminders
-/// out at once, its urgent ones included, instead of at the next sync.
+/// out at once, its urgent ones included, instead of at the next sync. A task Helpy names in the
+/// diff's `errors` is in none of its changes, so it never stops the others.
 public struct ReminderSync {
     let store: ReminderStore
     let vault: TaskVault
@@ -67,27 +111,27 @@ public struct ReminderSync {
         self.calendar = calendar
     }
 
-    public func run() throws -> ReminderSyncOutcome {
-        let first = try pass()
+    public func run(_ trigger: ReminderSyncTrigger) throws -> ReminderSyncOutcome {
+        let first = try pass(trigger)
         guard first.completedTasks > 0 else { return first }
-        let second = try pass()
-        return ReminderSyncOutcome(urgentToCreate: second.urgentToCreate, completedTasks: first.completedTasks + second.completedTasks)
+        let second = try pass(trigger)
+        return ReminderSyncOutcome(urgentToCreate: second.urgentToCreate, completedTasks: first.completedTasks + second.completedTasks, errors: second.errors)
     }
 
-    private func pass() throws -> ReminderSyncOutcome {
+    private func pass(_ trigger: ReminderSyncTrigger) throws -> ReminderSyncOutcome {
         let diff = try vault.reminderDiff(store.reminders())
-        let urgent = try diff.urgentToCreate.map { try urgentReminder($0) }
-        try write(diff)
+        let urgent: [UrgentReminder] = try trigger == .shortcut ? diff.urgentToCreate.map { try urgentReminder($0) } : []
+        try write(diff, removing: trigger == .shortcut ? diff.removals : diff.removalsKeepingUrgentChanges)
         for completion in diff.completions { _ = try vault.complete(completion.path) }
-        return ReminderSyncOutcome(urgentToCreate: urgent, completedTasks: diff.completions.count)
+        return ReminderSyncOutcome(urgentToCreate: urgent, completedTasks: diff.completions.count, errors: diff.errors)
     }
 
     /// Every moment is read before the first write: one Helpy cannot have meant fails the pass
     /// with nothing written.
-    private func write(_ diff: ReminderDiff) throws {
+    private func write(_ diff: ReminderDiff, removing removals: [ReminderDiff.Removal]) throws {
         let updates = try diff.updates.map { ($0.id, try content(of: $0.reminder)) }
         let creates = try diff.creates.map { try content(of: $0) }
-        for removal in diff.removals { try store.remove(removal.id) }
+        for removal in removals { try store.remove(removal.id) }
         for (id, content) in updates { try store.update(id, to: content) }
         for reminder in creates { try store.create(reminder) }
         try store.commit()
@@ -122,5 +166,15 @@ public struct ReminderSync {
             throw HelpyError.reminderMomentUnreadable([date, time].compactMap { $0 }.joined(separator: " "))
         }
         return DateComponents(year: day[0], month: day[1], day: day[2], hour: clock?[0], minute: clock?[1])
+    }
+}
+
+private extension ReminderDiff {
+    /// The removals the app can make without the Shortcut: none for a task with an urgent rappel
+    /// to create, whose old urgent reminder Helpy's diff removes only to list it again (or under
+    /// another slot when its offset changed).
+    var removalsKeepingUrgentChanges: [Removal] {
+        let tasksWithUrgentToCreate = Set(urgentToCreate.map(\.uuid))
+        return removals.filter { !tasksWithUrgentToCreate.contains($0.uuid) }
     }
 }

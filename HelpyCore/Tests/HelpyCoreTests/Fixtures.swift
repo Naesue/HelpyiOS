@@ -86,7 +86,9 @@ enum Fixtures {
     /// - `createTaskFieldBridge` answers -7 for a missing importance, a value no Swift default
     ///   would give.
     /// - `createReminderBridge`'s diff appends what it was given to `Fake/reminders-seen.json` and
-    ///   answers the next diff of `Fake/reminder-diffs.json`, one per boot.
+    ///   answers the next diff of `Fake/reminder-diffs.json`, one per boot. With
+    ///   `Fake/reminder-diffs-by-list.json` it answers instead the diff keyed by the listed ids,
+    ///   joined by commas, so syncs that overlap each answer what they read.
     static let bridge = #"""
     var HelpyIOSBridge = (() => {
       class YAMLException extends Error {}
@@ -166,6 +168,13 @@ enum Fixtures {
         const { adapter } = obsidian.app.vault;
         return {
           diff: async (reminders, writer) => {
+            const byListPath = "Fake/reminder-diffs-by-list.json";
+            if (await adapter.exists(byListPath)) {
+              const listKey = reminders.map(({ id }) => id).join(",");
+              const answer = JSON.parse(await adapter.read(byListPath))[listKey];
+              if (!answer) throw new Error(`stand-in: no diff for the list ${listKey}`);
+              return answer;
+            }
             const seenPath = "Fake/reminders-seen.json";
             const seen = (await adapter.exists(seenPath)) ? JSON.parse(await adapter.read(seenPath)) : [];
             await adapter.write(seenPath, JSON.stringify([...seen, { reminders, writer }]));
@@ -213,6 +222,12 @@ enum Fixtures {
     static func reminderVault(diffs: [[String: Any]], _ files: [String: String]) throws -> (TaskVault, URL) {
         let answers = String(decoding: try JSONSerialization.data(withJSONObject: diffs), as: UTF8.self)
         return try taskBridgeVault(files.merging(["Fake/reminder-diffs.json": answers]) { $1 })
+    }
+
+    /// `reminderVault`, the stand-in answering by the list each pass read rather than by pass.
+    static func reminderVault(diffsByList: [String: [String: Any]], _ files: [String: String]) throws -> (TaskVault, URL) {
+        let answers = String(decoding: try JSONSerialization.data(withJSONObject: diffsByList), as: UTF8.self)
+        return try taskBridgeVault(files.merging(["Fake/reminder-diffs-by-list.json": answers]) { $1 })
     }
 
     /// A throwaway vault for `TaskFieldBridge`.

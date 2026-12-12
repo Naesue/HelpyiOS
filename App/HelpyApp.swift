@@ -30,7 +30,7 @@ struct VaultScreen: View {
                 }
                 if !model.failures.isEmpty {
                     Section("Erreur") {
-                        ForEach(model.failures, id: \.self) { Text($0).foregroundStyle(.red) }
+                        ForEach(model.failures.indices, id: \.self) { Text(model.failures[$0]).foregroundStyle(.red) }
                     }
                 }
                 Section("Habitudes du jour") {
@@ -86,10 +86,11 @@ struct HabitRow: View {
 final class VaultScreenModel {
     var habits: [HabitProgress] = []
     var failure: String?
-    /// Kept apart, so a habit refresh never clears a sync's failure.
-    var reminderFailure: String?
+    /// Kept apart, so a habit refresh never clears a sync's failure: the sync's own, or each task
+    /// whose rappel Helpy cannot read while the others synced.
+    var reminderFailures: [String] = []
 
-    var failures: [String] { [failure, reminderFailure].compactMap { $0 } }
+    var failures: [String] { [failure].compactMap { $0 } + reminderFailures }
 
     func choose(_ picked: Result<URL, Error>) {
         refresh {
@@ -106,15 +107,14 @@ final class VaultScreenModel {
         refresh(Self.currentProgress)
     }
 
-    /// The « Helpy » list of Reminders follows Helpy's plan each time the app opens. The first time,
-    /// iOS asks her for access to Reminders.
+    /// The « Helpy » list of Reminders follows Helpy's plan each time the app opens, its urgent
+    /// rappels left to the Shortcut. The first time, iOS asks her for access to Reminders.
     func syncReminders() {
         Task { @MainActor in
             do {
-                _ = try await PhoneReminders.sync()
-                reminderFailure = nil
+                reminderFailures = try await PhoneReminders.sync(.appOpened).errors.map(\.why)
             } catch {
-                reminderFailure = HelpyError.describe(error)
+                reminderFailures = [HelpyError.describe(error)]
             }
         }
     }

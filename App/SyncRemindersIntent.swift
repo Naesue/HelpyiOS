@@ -1,17 +1,24 @@
 import AppIntents
 import HelpyCore
+import os
 import WidgetKit
 
 /// « Synchroniser les rappels », which her Shortcuts automation runs each time she leaves
 /// Obsidian, without opening the app: the « Helpy » list follows Helpy's reminder plan, and the
 /// urgent rappels still to create come back for the Shortcut, which alone can make a reminder
-/// Urgent (README § Raccourci Rappels).
+/// Urgent (README § Raccourci Rappels). A task whose rappel Helpy cannot read is logged, never
+/// thrown: the other tasks' urgent rappels must still reach the Shortcut. The app shows it in
+/// « Erreur » when it next opens.
 struct SyncRemindersIntent: AppIntent {
     static let title: LocalizedStringResource = "Synchroniser les rappels"
     static let openAppWhenRun = false
+    private static let log = Logger(subsystem: "Helpy", category: "Rappels")
 
     func perform() async throws -> some IntentResult & ReturnsValue<[UrgentReminderEntity]> {
-        let outcome = try await PhoneReminders.sync()
+        let outcome = try await PhoneReminders.sync(.shortcut)
+        for unreadable in outcome.errors {
+            Self.log.error("\(unreadable.path, privacy: .public): \(unreadable.why, privacy: .public)")
+        }
         return .result(value: outcome.urgentToCreate.map { UrgentReminderEntity($0) })
     }
 }
@@ -49,14 +56,16 @@ struct UrgentReminderQuery: EntityQuery {
     }
 }
 
-/// One sync of the « Helpy » list, from the intent or when the app opens.
+/// One sync of the « Helpy » list, from the intent or when the app opens, behind every sync the
+/// app started before it.
 enum PhoneReminders {
-    /// Off the main thread, since the sync waits for EventKit's fetch.
-    static func sync() async throws -> ReminderSyncOutcome {
-        let outcome = try await Task.detached {
+    /// Off the main thread, since the sync waits for EventKit's fetch. The store opens inside the
+    /// queue, so a sync that waited reads what the one before it wrote.
+    static func sync(_ trigger: ReminderSyncTrigger) async throws -> ReminderSyncOutcome {
+        let outcome = try await ReminderSyncQueue.phone.run { () async throws -> ReminderSyncOutcome in
             let store = try await EventKitReminderStore.open()
-            return try SharedContainer.current().withTaskVault { try ReminderSync(store: store, vault: $0).run() }
-        }.value
+            return try SharedContainer.current().withTaskVault { try ReminderSync(store: store, vault: $0).run(trigger) }
+        }
         if outcome.completedTasks > 0 { WidgetCenter.shared.reloadAllTimelines() }
         return outcome
     }

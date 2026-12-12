@@ -47,6 +47,8 @@ struct ReminderDiff: Decodable {
     let completions: [Completion]
     /// The urgent rappels with no reminder yet: only a Shortcut can make a reminder Urgent.
     let urgentToCreate: [WantedReminder]
+    /// The tasks with a rappel Helpy cannot read, in no other list.
+    let errors: [ReminderTaskError]
 
     struct Update: Decodable {
         let id: String
@@ -55,6 +57,8 @@ struct ReminderDiff: Decodable {
 
     struct Removal: Decodable {
         let id: String
+        /// The task the removed reminder belongs to.
+        let uuid: String
     }
 
     struct Completion: Decodable {
@@ -65,6 +69,7 @@ struct ReminderDiff: Decodable {
 /// One reminder as Helpy wants it, in its local time: due on `date` at `time` (`nil` for an
 /// all-day one), ringing at each of `alarms` (`YYYY-MM-DDTHH:MM`), its key line in `notes`.
 struct WantedReminder: Decodable, Equatable {
+    let uuid: String
     let path: String
     let title: String
     let date: String

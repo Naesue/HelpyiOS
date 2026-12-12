@@ -16,8 +16,8 @@ The sync runs each time the app opens, and through the action « Synchroniser le
 1. Raccourcis → Automatisation → « Nouvelle automatisation » → App: « Obsidian », « Est fermée », « Exécuter immédiatement ».
 2. « Synchroniser les rappels » (Helpy): the urgent rappels still to create.
 3. « Répéter avec chaque élément » over its result.
-4. In the loop, « Ajouter un nouveau rappel »: title « Titre », list « Helpy », alert at « Moment », notes « Clé », Urgent on. « Toute la journée » marks the urgent rappel of a task without an hour: its « Moment » is that day's midnight.
+4. In the loop, « Ajouter un nouveau rappel »: title « Titre », list « Helpy », alert at « Moment », notes « Clé », Urgent on. « Toute la journée » marks the urgent rappel of a task without an hour: its « Moment » is that day's midnight, so the Shortcut sets no alert time for it. Put the action inside a « Si » on « Toute la journée »: when it is true, the same « Ajouter un nouveau rappel » without an alert time; « Sinon », the action above.
 
-The key in the notes is how the next sync finds the reminder again: without it, the sync takes the reminder for one of hers and lists the rappel once more. The first sync asks for access to Reminders; a refusal shows in the app's « Erreur » section and as the Shortcut's error.
+The key in the notes is how the next sync finds the reminder again: without it, the sync takes the reminder for one of hers and lists the rappel once more. The first sync asks for access to Reminders; a refusal shows in the app's « Erreur » section and as the Shortcut's error. The sync the app runs when it opens leaves urgent rappels to the Shortcut, and a task whose rappel Helpy cannot read shows in « Erreur » while the others sync.
 
 Local checks need a Mac: `swift test --package-path HelpyCore`, then `xcodegen generate`. Next to a Helpy checkout, `node scripts/check-helpy-bridge.mjs` runs the bridge against Helpy's real code on any machine.
