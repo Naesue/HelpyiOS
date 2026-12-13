@@ -78,7 +78,10 @@ struct Sidecar {
 
     /// The schema is checked before the shape, since another schema may have another shape.
     static func read(from files: VaultFiles) throws -> Sidecar {
-        let text = try files.read(HabitVault.sidecarPath)
+        try parse(files.read(HabitVault.sidecarPath))
+    }
+
+    static func parse(_ text: String) throws -> Sidecar {
         let data = Data(text.utf8)
         let schema = try JSONDecoder().decode(Version.self, from: data).schema
         guard schema == 2 else { throw HelpyError.unsupportedSidecarSchema(schema) }

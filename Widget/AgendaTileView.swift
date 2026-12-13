@@ -19,8 +19,8 @@ struct AgendaTileView: View {
                     FailureText(text: entry.notices.joined(separator: " · ")).frame(height: 28).padding(.top, 6)
                 }
                 HStack(alignment: .top, spacing: 12) {
-                    AgendaTimeline(blocks: tile.blocks, now: entry.date)
-                    AgendaList(late: tile.late, noHour: tile.noHour)
+                    AgendaTimeline(blocks: tile.blocks, now: entry.date, crossedOut: tile.crossedOut)
+                    AgendaList(late: tile.late, noHour: tile.noHour, crossedOut: tile.crossedOut)
                 }
                 .padding(.top, 10)
             }
@@ -67,21 +67,23 @@ private struct AgendaHeader: View {
 }
 
 /// The hour before now and six more: hour labels in Fraunces, a hairline each hour, Helpy's blocks
-/// where Helpy placed them, and the rose now line.
+/// where Helpy placed them, and the rose now line. A block that left fades out.
 private struct AgendaTimeline: View {
     let blocks: [AgendaBlock]
     let now: Date
+    let crossedOut: String?
 
     var body: some View {
         GeometryReader { space in
             let scale = TimelineScale(now: now, size: space.size)
             ZStack(alignment: .topLeading) {
                 ForEach(scale.hours, id: \.self) { HourMark(hour: $0, scale: scale) }
-                ForEach(blocks.indices, id: \.self) { index in
-                    let frame = scale.frame(of: blocks[index])
-                    BlockCard(block: blocks[index], isPast: blocks[index].end <= scale.nowMinutes)
+                ForEach(blocks, id: \.item.path) { block in
+                    let frame = scale.frame(of: block)
+                    BlockCard(block: block, isPast: block.end <= scale.nowMinutes, isCrossedOut: block.item.path == crossedOut)
                         .frame(width: frame.width, height: frame.height)
                         .offset(x: frame.minX, y: frame.minY)
+                        .transition(.opacity)
                 }
                 NowLine(width: scale.width - TimelineScale.gutter).offset(x: TimelineScale.gutter, y: scale.y(scale.nowMinutes) - NowLine.dot / 2)
             }
@@ -165,18 +167,19 @@ private struct NowLine: View {
 private struct BlockCard: View {
     let block: AgendaBlock
     let isPast: Bool
+    let isCrossedOut: Bool
 
     var body: some View {
         HStack(alignment: .top, spacing: 6) {
             switch block.item {
             case .task(let task):
-                RingButton(task: task, size: 15).padding(.top, 1)
+                RingButton(task: task, size: 15, isTicked: isCrossedOut).padding(.top, 1)
                 Link(destination: task.link) {
-                    Text(task.name).font(HelpyFont.bold.size(12.5)).foregroundStyle(PaperInk.title)
+                    Text(task.name).strikethrough(isCrossedOut, color: PaperInk.title).font(HelpyFont.bold.size(12.5)).foregroundStyle(PaperInk.title)
                         .lineLimit(2).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
-            case .event(let name, _):
+            case .event(_, let name, _):
                 VStack(alignment: .leading, spacing: 0) {
                     Text(name).font(HelpyFont.bold.size(12.5)).foregroundStyle(PaperInk.title).lineLimit(1)
                     Text(String(format: "%02d:%02d", block.start / 60, block.start % 60))
@@ -192,10 +195,12 @@ private struct BlockCard: View {
     }
 }
 
-/// « En retard », then « Sans heure », as many rows as the column holds, then « N de plus ».
+/// « En retard », then « Sans heure », as many rows as the column holds, then « N de plus ». A row
+/// that left slides out to the right, and the rows under it move up.
 private struct AgendaList: View {
     let late: [AgendaRow]
     let noHour: [AgendaRow]
+    let crossedOut: String?
 
     var body: some View {
         GeometryReader { space in
@@ -203,11 +208,11 @@ private struct AgendaList: View {
             VStack(alignment: .leading, spacing: 4) {
                 if fold.late > 0 {
                     Caption(text: "En retard", ink: PaperInk.late).padding(.top, 4)
-                    ForEach(0..<fold.late, id: \.self) { AgendaListRow(row: late[$0]) }
+                    rows(late.prefix(fold.late))
                 }
                 if fold.noHour > 0 {
                     Caption(text: "Sans heure", ink: PaperInk.muted).padding(.top, fold.late > 0 ? 8 : 4)
-                    ForEach(0..<fold.noHour, id: \.self) { AgendaListRow(row: noHour[$0]) }
+                    rows(noHour.prefix(fold.noHour))
                 }
                 if fold.hidden > 0 {
                     Text("\(fold.hidden) de plus").font(HelpyFont.text.size(11.5)).foregroundStyle(PaperInk.muted)
@@ -218,6 +223,13 @@ private struct AgendaList: View {
                 }
             }
             .frame(width: space.size.width, alignment: .topLeading)
+        }
+    }
+
+    private func rows(_ shown: ArraySlice<AgendaRow>) -> some View {
+        ForEach(shown, id: \.item.path) { row in
+            AgendaListRow(row: row, isCrossedOut: row.item.path == crossedOut)
+                .transition(.move(edge: .trailing).combined(with: .opacity))
         }
     }
 
@@ -314,15 +326,16 @@ private struct Caption: View {
 /// A Carnet row: ring, title, days late, triangle. An event row has only its title.
 private struct AgendaListRow: View {
     let row: AgendaRow
+    let isCrossedOut: Bool
 
     var body: some View {
         HStack(spacing: 6) {
             switch row.item {
             case .task(let task):
-                RingButton(task: task, size: 20)
+                RingButton(task: task, size: 20, isTicked: isCrossedOut)
                 Link(destination: task.link) { title }
                 lateness
-                StartButton(task: task)
+                StartButton(task: task, isLive: !isCrossedOut)
             case .event:
                 title
                 lateness
@@ -334,7 +347,7 @@ private struct AgendaListRow: View {
     }
 
     private var title: some View {
-        Text(row.item.name).font(HelpyFont.text.size(13.5)).foregroundStyle(PaperInk.title)
+        Text(row.item.name).strikethrough(isCrossedOut, color: PaperInk.title).font(HelpyFont.text.size(13.5)).foregroundStyle(PaperInk.title)
             .lineLimit(2).multilineTextAlignment(.leading)
             .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -346,31 +359,53 @@ private struct AgendaListRow: View {
     }
 }
 
-/// The ring: the task is done.
+/// The ring: the task is done. Ticked, it fills with a check while the row is crossed out, and
+/// a second tap does nothing: Helpy already finished the task.
 private struct RingButton: View {
     let task: TileTask
     let size: CGFloat
+    let isTicked: Bool
 
     var body: some View {
-        Button(intent: CompleteTaskIntent(path: task.path, taskName: task.name)) {
-            Circle().strokeBorder(task.colours.face, lineWidth: 2).frame(width: size, height: size)
+        if isTicked {
+            ring.accessibilityLabel("Terminée : \(task.name)")
+        } else {
+            Button(intent: CompleteTaskIntent(path: task.path, taskName: task.name)) { ring }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Terminer : \(task.name)")
         }
-        .buttonStyle(.plain)
-        .accessibilityLabel("Terminer : \(task.name)")
+    }
+
+    private var ring: some View {
+        ZStack {
+            Circle().strokeBorder(task.colours.face, lineWidth: 2)
+            if isTicked {
+                Circle().fill(task.colours.face)
+                Image(systemName: "checkmark").font(.system(size: size * 0.5, weight: .bold)).foregroundStyle(Palette.paper)
+            }
+        }
+        .frame(width: size, height: size)
     }
 }
 
-/// The triangle: the task's chrono starts.
+/// The triangle: the task's chrono starts. A crossed-out row's does nothing.
 private struct StartButton: View {
     let task: TileTask
+    let isLive: Bool
 
     var body: some View {
-        Button(intent: StartTaskIntent(path: task.path, taskName: task.name)) {
-            Image(systemName: "play.fill").font(.system(size: 7)).foregroundStyle(PaperInk.muted)
-                .frame(width: 22, height: 22)
+        if isLive {
+            Button(intent: StartTaskIntent(path: task.path, taskName: task.name)) { triangle }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Démarrer : \(task.name)")
+        } else {
+            triangle
         }
-        .buttonStyle(.plain)
-        .accessibilityLabel("Démarrer : \(task.name)")
+    }
+
+    private var triangle: some View {
+        Image(systemName: "play.fill").font(.system(size: 7)).foregroundStyle(PaperInk.muted)
+            .frame(width: 22, height: 22)
     }
 }
 

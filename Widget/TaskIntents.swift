@@ -57,7 +57,7 @@ struct StopTaskIntent: AppIntent {
     }
 }
 
-/// Ring or check: the task is done.
+/// Ring or check: the task is done, and kept for the agenda tile to cross out.
 struct CompleteTaskIntent: AppIntent {
     static let title: LocalizedStringResource = "Terminer une tâche"
     static let isDiscoverable = false
@@ -73,7 +73,7 @@ struct CompleteTaskIntent: AppIntent {
     }
 
     func perform() async throws -> some IntentResult {
-        try TaskTap.run(taskName) { _ = try $1.complete(path) }
+        try TaskTap.run(taskName) { container, vault in try container.rememberFinished(vault.finish(path)) }
         return .result()
     }
 }

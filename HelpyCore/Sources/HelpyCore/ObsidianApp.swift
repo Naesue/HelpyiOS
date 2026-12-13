@@ -171,13 +171,21 @@ struct ObsidianApp {
           .map((key) => change(key, after));
       }
 
+      // A list of one-line values (a recurring task's `complete_instances`) goes whole; a map
+      // or a list holding one stays `other`, which the iPhone refuses.
       function change(key, after) {
         if (!(key in after)) return { key, kind: "remove" };
         const value = after[key];
-        if (value === null) return { key, kind: "null" };
-        if (typeof value === "string") return { key, kind: "text", text: value };
-        if (typeof value === "boolean" || Number.isFinite(value)) return { key, kind: "literal", text: String(value) };
-        return { key, kind: "other" };
+        const items = Array.isArray(value) ? value.map(scalar) : null;
+        if (items?.every(Boolean)) return { key, kind: "list", items };
+        return { key, ...(scalar(value) ?? { kind: "other" }) };
+      }
+
+      function scalar(value) {
+        if (value === null) return { kind: "null" };
+        if (typeof value === "string") return { kind: "text", text: value };
+        if (typeof value === "boolean" || Number.isFinite(value)) return { kind: "literal", text: String(value) };
+        return null;
       }
 
       // Kept: the parses of notes still in the vault.

@@ -63,6 +63,14 @@ struct DayEntry<Content>: TimelineEntry {
         }
     }
 
+    /// Its content through `transform`, or its banner, shown at `date`.
+    func map<Other>(at date: Date, _ transform: (Content) -> Other) -> DayEntry<Other> {
+        switch state {
+        case .loaded(let content): return DayEntry<Other>(date: date, state: .loaded(transform(content)), notices: notices)
+        case .failed(let message): return DayEntry<Other>(date: date, state: .failed(message), notices: notices)
+        }
+    }
+
     /// This entry again every `step` seconds, `count` times, none past midnight: the next day
     /// needs Helpy's new day.
     func redrawn(every step: TimeInterval, count: Int) -> [DayEntry] {

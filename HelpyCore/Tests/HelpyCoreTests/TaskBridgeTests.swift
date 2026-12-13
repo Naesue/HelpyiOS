@@ -35,6 +35,15 @@ final class TaskBridgeTests: XCTestCase {
         XCTAssertTrue(try onDisk(root).contains("\nstatus: todo\n"))
     }
 
+    func testAFinishKeepsTheDayItWasTickedFrom() throws {
+        let (vault, root) = try Fixtures.taskBridgeVault([path: Self.task])
+        let finished = try vault.finish(path)
+        XCTAssertTrue(try onDisk(root).contains("\nstatus: done\n"))
+        XCTAssertEqual(finished.path, path)
+        XCTAssertEqual(try finished.dayBefore(), try Fixtures.taskVault(Fixtures.index()).day())
+        XCTAssertEqual(try vault.day().today, "2026-12-04")
+    }
+
     func testHelpysOwnErrorReachesTheTileAsItsMessage() throws {
         let (vault, _) = try Fixtures.taskBridgeVault([:])
         XCTAssertThrowsError(try vault.complete("Tâches/absente.md")) {

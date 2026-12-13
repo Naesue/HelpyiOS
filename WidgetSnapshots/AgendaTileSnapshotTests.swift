@@ -30,24 +30,31 @@ final class AgendaTileSnapshotTests: XCTestCase {
         }
     }
 
-    var maquetteDay: AgendaTile {
+    func maquetteDay(crossedOut: String? = nil) -> AgendaTile {
         AgendaTile(
             refreshedAt: now.addingTimeInterval(-8 * 60),
             blocks: [
-                block(.event(name: "Dentiste", colour: calendar), 15 * 60, 15 * 60 + 45),
+                block(.event(path: "Évènements/Dentiste.md", name: "Dentiste", colour: calendar), 15 * 60, 15 * 60 + 45),
                 block(task("Appeler le plombier", level: 2), 16 * 60 + 30, 17 * 60 + 15),
                 block(task("Arroser les plantes", level: 1), 17 * 60 + 30, 18 * 60 + 15),
-                block(.event(name: "Dîner chez Léa", colour: calendar), 19 * 60 + 30, 21 * 60),
+                block(.event(path: "Évènements/Dîner chez Léa.md", name: "Dîner chez Léa", colour: calendar), 19 * 60 + 30, 21 * 60),
             ],
             late: [row("Payer le loyer", level: 4, daysLate: 3), row("Prendre rendez-vous chez l’ophtalmo", level: 2, daysLate: 2)],
             noHour: [
                 row("Renvoyer le colis", level: 3), row("Trier les photos de vacances", level: 1), row("Réparer le store", level: 2),
                 row("Laver la voiture", level: 0), row("Rappeler la banque", level: 3),
-            ])
+            ],
+            crossedOut: crossedOut)
     }
 
     func testTheMaquettesDay() throws {
-        try render("grand-agenda", .loaded(maquetteDay))
+        try render("grand-agenda", .loaded(maquetteDay()))
+    }
+
+    /// Right after a done: the ticked row and block crossed out, a moment before they leave.
+    func testATickedTaskIsCrossedOut() throws {
+        try render("grand-agenda-cochee", .loaded(maquetteDay(crossedOut: "Tâches/Trier les photos de vacances.md")))
+        try render("grand-agenda-cochee-bloc", .loaded(maquetteDay(crossedOut: "Tâches/Appeler le plombier.md")))
     }
 
     /// Her day of 2026-12-03 in the morning: an empty timeline beside nine rows, one an all-day event.
@@ -58,8 +65,9 @@ final class AgendaTileSnapshotTests: XCTestCase {
             blocks: [],
             late: [row("Trier devant lit", level: 0, daysLate: 12), row("Renouveler l’ordonnance", level: 3, daysLate: 4),
                    row("Répondre à la mairie", level: 2, daysLate: 2), row("Ranger le bureau", level: 1, daysLate: 1)],
-            noHour: [AgendaRow(item: .event(name: "Anniversaire de Léa", colour: calendar), daysLate: nil),
-                     row("Faire les courses", level: 2), row("Appeler maman", level: 4), row("Lessive", level: 0), row("Lire", level: 1)])
+            noHour: [AgendaRow(item: .event(path: "Évènements/Anniversaire de Léa.md", name: "Anniversaire de Léa", colour: calendar), daysLate: nil),
+                     row("Faire les courses", level: 2), row("Appeler maman", level: 4), row("Lessive", level: 0), row("Lire", level: 1)],
+            crossedOut: nil)
         try render("grand-agenda-vraie-journee", .loaded(day), at: morning)
     }
 
@@ -69,14 +77,14 @@ final class AgendaTileSnapshotTests: XCTestCase {
         let day = AgendaTile(
             refreshedAt: now, blocks: [],
             late: [row("Lessive", level: 2, daysLate: 2), row("Courses", level: 1, daysLate: 1)],
-            noHour: titles.map { row($0, level: 1) })
+            noHour: titles.map { row($0, level: 1) }, crossedOut: nil)
         try render("grand-agenda-titres-courts", .loaded(day))
     }
 
     /// 23:30: the window stops at midnight, nothing is left.
     func testAnEmptyEvening() throws {
         let evening = Calendar.current.date(bySettingHour: 23, minute: 30, second: 0, of: now)!
-        try render("grand-agenda-vide", .loaded(AgendaTile(refreshedAt: evening, blocks: [], late: [], noHour: [])), at: evening)
+        try render("grand-agenda-vide", .loaded(AgendaTile(refreshedAt: evening, blocks: [], late: [], noHour: [], crossedOut: nil)), at: evening)
     }
 
     /// Two blocks that overlap share the width, in the columns Helpy gave them.
@@ -84,8 +92,8 @@ final class AgendaTileSnapshotTests: XCTestCase {
         let day = AgendaTile(
             refreshedAt: now,
             blocks: [AgendaBlock(item: task("Appeler le plombier", level: 2), start: 16 * 60 + 30, end: 17 * 60 + 30, column: 0, columnCount: 2),
-                     AgendaBlock(item: .event(name: "Réunion parents", colour: calendar), start: 17 * 60, end: 18 * 60, column: 1, columnCount: 2)],
-            late: [], noHour: [row("Renvoyer le colis", level: 3)])
+                     AgendaBlock(item: .event(path: "Évènements/Réunion parents.md", name: "Réunion parents", colour: calendar), start: 17 * 60, end: 18 * 60, column: 1, columnCount: 2)],
+            late: [], noHour: [row("Renvoyer le colis", level: 3)], crossedOut: nil)
         try render("grand-agenda-echec-tap", .loaded(day), notices: ["« Renvoyer le colis » : Tâche introuvable"])
     }
 

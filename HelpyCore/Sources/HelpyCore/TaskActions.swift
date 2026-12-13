@@ -18,8 +18,28 @@ extension TaskVault {
         try tap(.complete, path)
     }
 
+    /// Its done, kept with the index Helpy published before it, so a tile can cross the task out
+    /// where she ticked it before Helpy's new day takes its place.
+    public func finish(_ path: String) throws -> FinishedTask {
+        let before = try files.read(HabitVault.sidecarPath)
+        _ = try complete(path)
+        return FinishedTask(path: path, at: Date(), index: before)
+    }
+
     private func tap(_ verb: TaskBridge.Verb, _ path: String) throws -> HelpyDay {
         try TaskBridge(files: files, cache: cache).run(verb, on: path)
         return try day()
+    }
+}
+
+/// A task her tap just finished, and Helpy's index from before, which still lists it.
+public struct FinishedTask: Codable, Equatable {
+    public let path: String
+    public let at: Date
+    let index: String
+
+    /// Her day as the tile showed it when she ticked the task.
+    public func dayBefore() throws -> HelpyDay {
+        try HelpyDay(Sidecar.parse(index).payload)
     }
 }

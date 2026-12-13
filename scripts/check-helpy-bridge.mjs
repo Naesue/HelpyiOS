@@ -170,18 +170,35 @@ class MemoryVault {
     return JSON.stringify(notes);
   }
 
-  /// Stands in for Frontmatter.swift (FrontmatterTests): one line per changed key, and a key
-  /// whose value is a list, a map or a block refused, as the iPhone refuses it.
+  /// Stands in for Frontmatter.swift (FrontmatterTests): one line per changed one-line key, a
+  /// list of one-line values in place of the key's whole value, and any other value, or a
+  /// one-line value over a list, a map or a block, refused as the iPhone refuses it.
   setFrontmatter(path, changes) {
     const lines = this.read(path).split("\n");
     assert.equal(lines[0], "---", `${path}: no frontmatter`);
-    for (const { key, kind, text } of JSON.parse(changes)) {
+    const isContinuation = (line) => /^([ \t]|-$|- )/.test(line);
+    for (const { key, kind, text, items } of JSON.parse(changes)) {
       const end = lines.indexOf("---", 1);
       const at = lines.findIndex((line, i) => i > 0 && i < end && (line === `${key}:` || line.startsWith(`${key}: `)));
-      const next = lines.slice(at + 1, end).find((line) => line.trim());
-      const isOneLine = at < 0 || !(/^([ \t]|-$|- )/.test(next ?? "") || /^[|>[{&*!%@`]/.test(lines[at].slice(key.length + 1).trim()));
-      assert.ok(kind !== "other" && isOneLine, `${path}: ${key} is not a one-line value, which the iPhone does not write`);
-      const line = kind === "null" ? `${key}:` : `${key}: ${kind === "text" ? JSON.stringify(text) : text}`;
+      // Past the value's list items and indented lines, short of the blank lines after them:
+      // Frontmatter.valueEnd's rule (FrontmatterTests' list spread over blank lines).
+      let valueEnd = at + 1;
+      for (let next; at >= 0 && (next = lines.findIndex((line, i) => i >= valueEnd && i < end && line.trim())) >= 0 && isContinuation(lines[next]);) valueEnd = next + 1;
+      const scalar = (item) => (item.kind === "null" ? "null" : item.kind === "text" ? JSON.stringify(item.text) : item.text);
+      assert.ok(kind !== "other", `${path}: ${key} is a map or a list holding one, which the iPhone does not write`);
+      if (kind === "list") {
+        const value = at < 0 ? "" : lines[at].slice(key.length + 1).trim();
+        const isClosedQuote = value.length > 1 && /^(".*"|'.*')$/.test(value);
+        const isOneLine = valueEnd === at + 1 && (!/^["'|>[{&*!%@`]/.test(value) || isClosedQuote || /^\[.*\]$/.test(value));
+        assert.ok(at < 0 || !value || isOneLine, `${path}: ${key} holds a shape a list cannot replace, which the iPhone refuses`);
+        const written = items.length ? [`${key}:`, ...items.map((item) => `  - ${scalar(item)}`)] : [`${key}: []`];
+        if (at < 0) lines.splice(end, 0, ...written);
+        else lines.splice(at, valueEnd - at, ...written);
+        continue;
+      }
+      const isOneLine = at < 0 || !(valueEnd > at + 1 || /^[|>[{&*!%@`]/.test(lines[at].slice(key.length + 1).trim()));
+      assert.ok(isOneLine, `${path}: ${key} is not a one-line value, which the iPhone does not write`);
+      const line = kind === "null" ? `${key}:` : `${key}: ${scalar({ kind, text })}`;
       if (kind === "remove") lines.splice(at, at < 0 ? 0 : 1);
       else if (at < 0) lines.splice(end, 0, line);
       else lines[at] = line;
@@ -476,6 +493,23 @@ const cases = {
     const { status, completedDate } = day.fields(day.herTask);
     assert.ok(status === "done" && completedDate, `status ${status}, completedDate ${completedDate}`);
     assert.deepEqual(listsHolding(after, day.herTask), []);
+  },
+  "a done on a recurring task adds the instance to its list and moves it out of her day": async () => {
+    const day = dayVault();
+    frozenNow = morning;
+    const today = localDate(morning);
+    const recurring = `${TASKS_PATH}/recurring-task.md`;
+    day.memory.add(recurring, [
+      "---", `scheduled: ${today}`, "recurrence: DTSTART:20260327;FREQ=DAILY;INTERVAL=3", "recurrence_anchor: completion",
+      "complete_instances:", "  - 2026-03-17", "  - 2026-12-04", "type: task", "skipped_instances:", "  - 2026-11-26",
+      "status: todo", "importance: 3", "name: Laver cheveux", "tags: []", "---", "",
+    ].join("\n"));
+    const after = await tap(day.memory, "complete", recurring);
+    const fields = day.fields(recurring);
+    assert.deepEqual([...fields.complete_instances], ["2026-03-17", "2026-12-04", today]);
+    assert.deepEqual([...fields.skipped_instances], ["2026-11-26"]);
+    assert.ok(fields.scheduled > today, `scheduled ${fields.scheduled}`);
+    assert.deepEqual(listsHolding(after, recurring), []);
   },
   "an agent task is never in her day, even with its chrono running": async () => {
     const day = dayVault();

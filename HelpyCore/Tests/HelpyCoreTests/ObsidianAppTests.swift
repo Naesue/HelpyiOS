@@ -86,14 +86,27 @@ final class ObsidianAppTests: XCTestCase {
         XCTAssertEqual(frontmatter.toString(), #"{"name":"Shim","status":"done","contexts":["[[Dev]]"],"completedDate":"2026-12-03"}"#)
     }
 
-    func testChangingAListFailsLoudAndLeavesTheNote() throws {
-        XCTAssertThrowsError(try boot().run(#"""
+    /// A recurring task's done adds today to `complete_instances` this way.
+    func testAddingToAListOfOneLineValuesRewritesThatList() throws {
+        _ = try boot().run(#"""
         async (app) => app.fileManager.processFrontMatter(app.vault.getAbstractFileByPath("Tâches/a.md"), (fm) => {
           fm.status = "done";
           fm.contexts.push("[[Ops]]");
         })
+        """#)
+        let expected = Self.task.replacingOccurrences(of: "status: todo", with: "status: done")
+            .replacingOccurrences(of: "  - \"[[Dev]]\"\n", with: "  - \"[[Dev]]\"\n  - \"[[Ops]]\"\n")
+        XCTAssertEqual(try onDisk("Tâches/a.md"), expected)
+    }
+
+    func testWritingAMapFailsLoudAndLeavesTheNote() throws {
+        XCTAssertThrowsError(try boot().run(#"""
+        async (app) => app.fileManager.processFrontMatter(app.vault.getAbstractFileByPath("Tâches/a.md"), (fm) => {
+          fm.status = "done";
+          fm.calendar = { date: "2026-12-13" };
+        })
         """#)) {
-            let refusal = HelpyError.frontmatterShapeUnknown(path: "Tâches/a.md", key: "contexts")
+            let refusal = HelpyError.frontmatterShapeUnknown(path: "Tâches/a.md", key: "calendar")
             XCTAssertEqual($0 as? HelpyError, .helpyCodeFailed(refusal.message))
         }
         XCTAssertEqual(try onDisk("Tâches/a.md"), Self.task)

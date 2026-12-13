@@ -1,8 +1,8 @@
 import Foundation
 
 /// The app-group folder the app and its widget share: it holds the vault bookmark, the last
-/// habit and task tap failures, the task suggestion the small tile shows, and Helpy's parsed
-/// frontmatter (`FrontmatterCache`).
+/// habit and task tap failures, the task suggestion the small tile shows, the task a tap just
+/// finished, and Helpy's parsed frontmatter (`FrontmatterCache`).
 ///
 /// iloader adds the team ID to the app's bundle ID, gives the widgets the same ID plus
 /// `.widgets`, and creates one group named `group.<app bundle ID>` for both.
@@ -27,6 +27,7 @@ public struct SharedContainer {
     var tapFailureURL: URL { url.appendingPathComponent("last-tap-failure.txt") }
     var taskTapFailureURL: URL { url.appendingPathComponent("last-task-tap-failure.txt") }
     var suggestionURL: URL { url.appendingPathComponent("task-suggestion.json") }
+    var finishedTaskURL: URL { url.appendingPathComponent("finished-task.json") }
 
     /// Remembers the folder the person picked, once it is known to be Helpy's vault.
     public func rememberVault(_ folder: URL) throws {
@@ -89,6 +90,20 @@ public struct SharedContainer {
         guard !day.next.isEmpty else { return }
         let next = Suggestion(day, index: (try suggestionIndex(for: day) + 1) % day.next.count)
         try JSONEncoder().encode(next).write(to: suggestionURL, options: .atomic)
+    }
+
+    /// The task her tap just finished, for the agenda tile to cross out.
+    public func rememberFinished(_ task: FinishedTask) throws {
+        try JSONEncoder().encode(task).write(to: finishedTaskURL, options: .atomic)
+    }
+
+    /// The task a tap finished less than `freshFor` before `now`, handed out once. An older one
+    /// is dropped: its crossing out belongs to a redraw long gone.
+    public func takeFinishedTask(at now: Date, freshFor: TimeInterval) throws -> FinishedTask? {
+        guard let text = try text(at: finishedTaskURL) else { return nil }
+        try FileManager.default.removeItem(at: finishedTaskURL)
+        let task = try JSONDecoder().decode(FinishedTask.self, from: Data(text.utf8))
+        return now.timeIntervalSince(task.at) < freshFor ? task : nil
     }
 
     private func record(_ name: String, into failureURL: URL, _ work: () throws -> Void) throws {

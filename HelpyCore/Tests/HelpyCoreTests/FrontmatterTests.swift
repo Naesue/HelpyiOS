@@ -119,6 +119,55 @@ final class FrontmatterTests: XCTestCase {
         }
     }
 
+    func testAListReplacesTheKeysWholeValueAndNothingElse() throws {
+        XCTAssertEqual(
+            try edited([.setList("agentWrites", [.text("App/HelpyApp.swift"), .text("2026-12-13"), .text("[[Dev]]")])]),
+            noteReplacing("""
+              - HelpyCore/Sources/HelpyCore/ObsidianApp.swift
+              - HelpyCore/Sources/HelpyCore/VaultHost.swift
+            """, with: """
+              - App/HelpyApp.swift
+              - 2026-12-13
+              - "[[Dev]]"
+            """)
+        )
+    }
+
+    func testAListReplacesAOneLineValueOrGoesJustBeforeTheClosingLine() throws {
+        let edits: [Frontmatter.Edit] = [.setList("tags", [.text("dev"), .literal("3")]), .setList("complete_instances", [.text("2026-12-13")])]
+        let expected = noteReplacing("tags: [dev, ios]\n", with: "tags:\n  - dev\n  - 3\n")
+            .replacingOccurrences(of: "+01:00\n---\n", with: "+01:00\ncomplete_instances:\n  - 2026-12-13\n---\n")
+        XCTAssertEqual(try edited(edits), expected)
+    }
+
+    func testAnEmptyListIsWrittenOnTheKeysLine() throws {
+        XCTAssertEqual(
+            try edited([.setList("agentWrites", [])]),
+            noteReplacing("agentWrites:\n  - HelpyCore/Sources/HelpyCore/ObsidianApp.swift\n  - HelpyCore/Sources/HelpyCore/VaultHost.swift\n", with: "agentWrites: []\n")
+        )
+    }
+
+    func testAListSpreadOverBlankLinesIsReplacedWholeAndTheBlankLineAfterItStays() throws {
+        var note = Frontmatter(text: "---\ncomplete_instances:\n  - 2026-03-17\n\n  - 2026-12-04\n\nstatus: todo\n---\n", path: "t.md")
+        try note.apply([.setList("complete_instances", [.text("2026-03-17"), .text("2026-12-04"), .text("2026-12-13")])])
+        XCTAssertEqual(note.text, "---\ncomplete_instances:\n  - 2026-03-17\n  - 2026-12-04\n  - 2026-12-13\n\nstatus: todo\n---\n")
+    }
+
+    func testAListReplacesALoneValue() throws {
+        XCTAssertEqual(try edited([.setList("status", [.text("todo"), .text("done")])]), noteReplacing("\nstatus: todo\n", with: "\nstatus:\n  - todo\n  - done\n"))
+    }
+
+    func testAListOverAValueThatRunsOntoTheNextLinesIsRefusedAndTheNoteStaysWhole() {
+        for text in ["---\ntags: [dev,\n  ios]\n---\n", "---\nname: \"two\nlines\"\n---\n", "---\nsummary: |\n  two\n---\n"] {
+            let key = String(text.dropFirst(4).prefix { $0 != ":" })
+            var note = Frontmatter(text: text, path: "t.md")
+            XCTAssertThrowsError(try note.apply([.setList(key, [.text("x")])])) {
+                XCTAssertEqual($0 as? HelpyError, .frontmatterShapeUnknown(path: "t.md", key: key))
+            }
+            XCTAssertEqual(note.text, text)
+        }
+    }
+
     func testAQuoteThatDoesNotCloseOnItsLineIsRefused() {
         var note = Frontmatter(text: "---\nname: \"two\nlines\"\n---\n", path: "t.md")
         XCTAssertThrowsError(try note.apply([.set("name", .text("one"))])) {

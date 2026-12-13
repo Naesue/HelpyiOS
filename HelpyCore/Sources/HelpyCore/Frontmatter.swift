@@ -2,8 +2,10 @@ import Foundation
 
 /// A note's text with line-based edits to its top-level frontmatter keys: the iPhone's side of
 /// Obsidian's `processFrontMatter`. A changed key's line is replaced, added before the closing
-/// `---` or removed, and every other byte stays. Only one-line values are edited: a key holding
-/// a list, a map or a text over several lines fails loud rather than rewriting YAML.
+/// `---` or removed, and every other byte stays. A one-line value replaces only a one-line value:
+/// a key holding a list, a map or a text over several lines fails loud rather than rewriting YAML.
+/// A list of one-line values (a recurring task's `complete_instances`) replaces the key's whole
+/// value, written as Obsidian writes one.
 struct Frontmatter {
     enum Value: Equatable {
         case text(String)
@@ -14,6 +16,7 @@ struct Frontmatter {
 
     enum Edit: Equatable {
         case set(String, Value)
+        case setList(String, [Value])
         case remove(String)
     }
 
@@ -57,6 +60,13 @@ struct Frontmatter {
                 return lines.insert(Self.line(key, value, quote: .plain), at: body.upperBound)
             }
             lines[index] = try Self.line(key, value, quote: quote(at: index, key: key, in: lines, body: body))
+        case .setList(let key, let items):
+            let listLines = Self.lines(key, items)
+            guard let index = Self.lineIndex(of: key, in: lines, body: body) else {
+                return lines.insert(contentsOf: listLines, at: body.upperBound)
+            }
+            try requireListCanReplace(at: index, key: key, in: lines, body: body)
+            lines.replaceSubrange(index..<Self.valueEnd(after: index, in: lines, body: body), with: listLines)
         case .remove(let key):
             guard let index = Self.lineIndex(of: key, in: lines, body: body) else { return }
             _ = try quote(at: index, key: key, in: lines, body: body)
@@ -90,11 +100,39 @@ struct Frontmatter {
         return next.hasPrefix(" ") || next.hasPrefix("\t") || next == "-" || next.hasPrefix("- ")
     }
 
+    /// A list replaces a block under the key, a flow list closed on the key's line, or a one-line
+    /// value (Helpy turns a lone `complete_instances` value into a list). Any other shape, say a
+    /// flow list or a quote that runs onto the next lines, would leave YAML behind: it fails loud.
+    private func requireListCanReplace(at index: Int, key: String, in lines: [String], body: Range<Int>) throws {
+        let value = lines[index].dropFirst(key.count + 1).trimmingCharacters(in: .whitespaces)
+        let isOneLine = !Self.continues(after: index, in: lines, body: body)
+            && (Quote(value: value) != nil || (value.hasPrefix("[") && value.hasSuffix("]")))
+        guard value.isEmpty || isOneLine else { throw HelpyError.frontmatterShapeUnknown(path: path, key: key) }
+    }
+
+    /// The line past a key's value: its list items and indented lines, not the blank lines after
+    /// them. `setFrontmatter` in scripts/check-helpy-bridge.mjs follows the same rule.
+    private static func valueEnd(after index: Int, in lines: [String], body: Range<Int>) -> Int {
+        var end = index + 1
+        while continues(after: end - 1, in: lines, body: body) {
+            end = lines[end..<body.upperBound].firstIndex { !$0.trimmingCharacters(in: .whitespaces).isEmpty }! + 1
+        }
+        return end
+    }
+
     private static func line(_ key: String, _ value: Value, quote: Quote) -> String {
+        value == .null ? "\(key):" : "\(key): \(written(value, quote: quote))"
+    }
+
+    private static func lines(_ key: String, _ items: [Value]) -> [String] {
+        items.isEmpty ? ["\(key): []"] : ["\(key):"] + items.map { "  - " + written($0, quote: .plain) }
+    }
+
+    private static func written(_ value: Value, quote: Quote) -> String {
         switch value {
-        case .null: return "\(key):"
-        case .literal(let literal): return "\(key): \(literal)"
-        case .text(let text): return "\(key): \(quoted(text, like: quote))"
+        case .null: return "null"
+        case .literal(let literal): return literal
+        case .text(let text): return quoted(text, like: quote)
         }
     }
 

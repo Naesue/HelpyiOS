@@ -85,23 +85,37 @@ struct VaultHost {
     }
 }
 
-/// One key the shim's `processFrontMatter` changed. `other` is a new value that is not a
-/// one-line scalar (a list, a map), which `Frontmatter` cannot write.
+/// One key the shim's `processFrontMatter` changed. `list` carries its one-line `items`; `other`
+/// is a new value `Frontmatter` cannot write (a map, a list holding one).
 struct FrontmatterChange: Decodable {
     enum Kind: String, Decodable {
-        case text, literal, null, remove, other
+        case text, literal, null, remove, list, other
+    }
+
+    /// One value of a `list`.
+    struct Item: Decodable {
+        let kind: Kind
+        let text: String?
     }
 
     let key: String
     let kind: Kind
     let text: String?
+    let items: [Item]?
 
     func edit(in path: String) throws -> Frontmatter.Edit {
-        switch (kind, text) {
+        switch (kind, items) {
         case (.remove, _): return .remove(key)
-        case (.null, _): return .set(key, .null)
-        case (.text, let text?): return .set(key, .text(text))
-        case (.literal, let literal?): return .set(key, .literal(literal))
+        case (.list, let items?): return .setList(key, try items.map { try value($0.kind, $0.text, in: path) })
+        default: return .set(key, try value(kind, text, in: path))
+        }
+    }
+
+    private func value(_ kind: Kind, _ text: String?, in path: String) throws -> Frontmatter.Value {
+        switch (kind, text) {
+        case (.null, _): return .null
+        case (.text, let text?): return .text(text)
+        case (.literal, let literal?): return .literal(literal)
         default: throw HelpyError.frontmatterShapeUnknown(path: path, key: key)
         }
     }

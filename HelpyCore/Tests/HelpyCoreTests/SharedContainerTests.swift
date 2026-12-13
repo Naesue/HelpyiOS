@@ -28,6 +28,18 @@ final class SharedContainerTests: XCTestCase {
         XCTAssertEqual(try container.suggestionIndex(for: try day("2026-12-04")), 0)
     }
 
+    func testAFinishedTaskIsHandedOutOnceWhileFresh() throws {
+        let container = try container()
+        let (vault, _) = try Fixtures.taskBridgeVault(["Tâches/a.md": "---\ntype: task\nstatus: todo\n---\n"])
+        let finished = try vault.finish("Tâches/a.md")
+        try container.rememberFinished(finished)
+        XCTAssertEqual(try container.takeFinishedTask(at: finished.at.addingTimeInterval(2), freshFor: 10), finished)
+        XCTAssertNil(try container.takeFinishedTask(at: finished.at.addingTimeInterval(2), freshFor: 10))
+        try container.rememberFinished(finished)
+        XCTAssertNil(try container.takeFinishedTask(at: finished.at.addingTimeInterval(11), freshFor: 10))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: container.finishedTaskURL.path))
+    }
+
     func testATaskFailureIsKeptApartFromHabitTaps() throws {
         let container = try container()
         try container.recordTaskTap(of: "Écrire") { throw HelpyError.indexNotRewritten }
