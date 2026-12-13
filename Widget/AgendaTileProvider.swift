@@ -11,7 +11,7 @@ struct AgendaWidget: Widget {
                 .containerBackground(Palette.paper, for: .widget)
         }
         .configurationDisplayName("Agenda du jour")
-        .description("Ta journée, tes tâches en retard et celles sans heure.")
+        .description("Ta journée, tes tâches en retard, sans heure et à continuer.")
         .supportedFamilies([.systemLarge])
         .contentMarginsDisabled()
     }
@@ -28,7 +28,7 @@ struct AgendaTileProvider: TimelineProvider {
     static let crossedOutFor: TimeInterval = 1.5
 
     func placeholder(in context: Context) -> AgendaEntry {
-        AgendaEntry(date: Date(), state: .loaded(AgendaTile(refreshedAt: Date(), blocks: [], late: [], noHour: [], crossedOut: nil)), notices: [])
+        AgendaEntry(date: Date(), state: .loaded(AgendaTile(refreshedAt: Date(), blocks: [], late: [], noHour: [], continuing: [], crossedOut: nil)), notices: [])
     }
 
     func getSnapshot(in context: Context, completion: @escaping (AgendaEntry) -> Void) {
@@ -74,6 +74,7 @@ struct AgendaTile {
     let blocks: [AgendaBlock]
     let late: [AgendaRow]
     let noHour: [AgendaRow]
+    let continuing: [AgendaRow]
     /// The note of the task a done tap just finished, drawn crossed out.
     let crossedOut: String?
 }
@@ -85,6 +86,7 @@ extension AgendaTile {
             blocks: try day.timeline.map { AgendaBlock(item: try AgendaItem($0.item, fields), start: $0.start, end: $0.end, column: $0.column, columnCount: $0.columnCount) },
             late: try day.late.map { AgendaRow(item: .task(try TileTask($0.task, fields)), daysLate: $0.daysLate) },
             noHour: try day.noHour.map { AgendaRow(item: try AgendaItem($0, fields), daysLate: nil) },
+            continuing: try day.continuing.map { AgendaRow(item: .task(try TileTask($0, fields)), daysLate: nil) },
             crossedOut: crossedOut)
     }
 }
@@ -135,7 +137,7 @@ struct AgendaBlock {
     let columnCount: Int
 }
 
-/// A row of « En retard » (with its days late) or « Sans heure ».
+/// A row of « En retard » (with its days late), « Sans heure » or « Continuer ».
 struct AgendaRow {
     let item: AgendaItem
     let daysLate: Int?

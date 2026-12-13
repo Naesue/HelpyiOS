@@ -3,8 +3,9 @@ import HelpyCore
 import SwiftUI
 import WidgetKit
 
-/// The large tile of `maquette.html` (`#grand-agenda`): today's timeline beside « En retard » and
-/// « Sans heure », every card and row in the Carnet look on the paper, which follows the theme.
+/// The large tile of `maquette.html` (`#grand-agenda`): today's timeline beside « En retard »,
+/// « Sans heure » and « Continuer », every card and row in the Carnet look on the paper, which
+/// follows the theme.
 struct AgendaTileView: View {
     let entry: AgendaEntry
 
@@ -20,7 +21,11 @@ struct AgendaTileView: View {
                 }
                 HStack(alignment: .top, spacing: 12) {
                     AgendaTimeline(blocks: tile.blocks, now: entry.date, crossedOut: tile.crossedOut)
-                    AgendaList(late: tile.late, noHour: tile.noHour, crossedOut: tile.crossedOut)
+                    AgendaList(sections: [
+                        AgendaSection(title: "En retard", ink: PaperInk.late, rows: tile.late),
+                        AgendaSection(title: "Sans heure", ink: PaperInk.muted, rows: tile.noHour),
+                        AgendaSection(title: "Continuer", ink: PaperInk.muted, rows: tile.continuing),
+                    ], crossedOut: tile.crossedOut)
                 }
                 .padding(.top, 10)
             }
@@ -195,30 +200,36 @@ private struct BlockCard: View {
     }
 }
 
-/// « En retard », then « Sans heure », as many rows as the column holds, then « N de plus ». A row
-/// that left slides out to the right, and the rows under it move up.
+/// A captioned list of the column, in Helpy's order.
+private struct AgendaSection {
+    let title: String
+    let ink: Color
+    let rows: [AgendaRow]
+}
+
+/// « En retard », « Sans heure », then « Continuer », as Aujourd'hui orders them: as many rows as
+/// the column holds, then « N de plus ». A row that left slides out to the right, and the rows
+/// under it move up.
 private struct AgendaList: View {
-    let late: [AgendaRow]
-    let noHour: [AgendaRow]
+    let sections: [AgendaSection]
     let crossedOut: String?
 
     var body: some View {
         GeometryReader { space in
-            let fold = ListFold(late: slots(of: late, in: space.size.width), noHour: slots(of: noHour, in: space.size.width), height: space.size.height)
+            let fold = ListFold(sections: sections.map { slots(of: $0.rows, in: space.size.width) }, height: space.size.height)
+            let firstShown = fold.shown.firstIndex { $0 > 0 }
             VStack(alignment: .leading, spacing: 4) {
-                if fold.late > 0 {
-                    Caption(text: "En retard", ink: PaperInk.late).padding(.top, 4)
-                    rows(late.prefix(fold.late))
-                }
-                if fold.noHour > 0 {
-                    Caption(text: "Sans heure", ink: PaperInk.muted).padding(.top, fold.late > 0 ? 8 : 4)
-                    rows(noHour.prefix(fold.noHour))
+                ForEach(Array(sections.enumerated()), id: \.element.title) { index, section in
+                    if fold.shown[index] > 0 {
+                        Caption(text: section.title, ink: section.ink).padding(.top, index == firstShown ? 4 : 8)
+                        rows(section.rows.prefix(fold.shown[index]))
+                    }
                 }
                 if fold.hidden > 0 {
                     Text("\(fold.hidden) de plus").font(HelpyFont.text.size(11.5)).foregroundStyle(PaperInk.muted)
                         .padding(.leading, 28).padding(.top, 4)
                 }
-                if late.isEmpty && noHour.isEmpty {
+                if sections.allSatisfy({ $0.rows.isEmpty }) {
                     Text("Rien en retard ni sans heure").font(HelpyFont.text.size(12)).foregroundStyle(PaperInk.muted).padding(.top, 4)
                 }
             }
@@ -238,41 +249,42 @@ private struct AgendaList: View {
     }
 }
 
-/// How many rows of each list the column holds, « En retard » first, with room for « N de plus »
-/// when some do not fit. Each row counts at its own slot (`RowSlot`), and a row that does not fit
-/// stays out whole: a gap at the bottom reads better than a row cut in half.
+/// How many rows of each section the column holds, row by row, section by section, with room for
+/// « N de plus » when some do not fit. Each row counts at its own slot (`RowSlot`), a section's
+/// first row also pays its caption, and the fold stops at the first row that does not fit: a gap
+/// at the bottom reads better than a row cut in half, and a later section never shows while an
+/// earlier one hides rows.
 struct ListFold {
     static let firstCaption: CGFloat = 25
-    static let secondCaption: CGFloat = 29
+    static let laterCaption: CGFloat = 29
     static let more: CGFloat = 22
 
-    let late: Int
-    let noHour: Int
+    /// Rows shown of each section, in the sections' order.
+    let shown: [Int]
     let hidden: Int
 
-    init(late: [CGFloat], noHour: [CGFloat], height: CGFloat) {
-        var shown = Self.fit(late: late, noHour: noHour, room: height)
-        if shown.late + shown.noHour < late.count + noHour.count {
-            shown = Self.fit(late: late, noHour: noHour, room: height - Self.more)
+    init(sections: [[CGFloat]], height: CGFloat) {
+        let total = sections.reduce(0) { $0 + $1.count }
+        var shown = Self.fit(sections, room: height)
+        if shown.reduce(0, +) < total {
+            shown = Self.fit(sections, room: height - Self.more)
         }
-        self.late = shown.late
-        self.noHour = shown.noHour
-        hidden = late.count + noHour.count - shown.late - shown.noHour
+        self.shown = shown
+        hidden = total - shown.reduce(0, +)
     }
 
-    private static func fit(late: [CGFloat], noHour: [CGFloat], room: CGFloat) -> (late: Int, noHour: Int) {
+    private static func fit(_ sections: [[CGFloat]], room: CGFloat) -> [Int] {
         var room = room
-        let shownLate = take(late, caption: firstCaption, room: &room)
-        return (shownLate, take(noHour, caption: shownLate > 0 ? secondCaption : firstCaption, room: &room))
-    }
-
-    private static func take(_ slots: [CGFloat], caption: CGFloat, room: inout CGFloat) -> Int {
-        guard let first = slots.first, room >= caption + first else { return 0 }
-        room -= caption
-        var shown = 0
-        while shown < slots.count, room >= slots[shown] {
-            room -= slots[shown]
-            shown += 1
+        var shown = sections.map { _ in 0 }
+        var caption = firstCaption
+        for (index, slots) in sections.enumerated() where !slots.isEmpty {
+            for slot in slots {
+                let cost = shown[index] == 0 ? caption + slot : slot
+                guard room >= cost else { return shown }
+                room -= cost
+                shown[index] += 1
+            }
+            caption = laterCaption
         }
         return shown
     }
