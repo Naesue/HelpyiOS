@@ -230,7 +230,7 @@ private struct AgendaList: View {
                         .padding(.leading, 28).padding(.top, 4)
                 }
                 if sections.allSatisfy({ $0.rows.isEmpty }) {
-                    Text("Rien en retard ni sans heure").font(HelpyFont.text.size(12)).foregroundStyle(PaperInk.muted).padding(.top, 4)
+                    Text("Rien en retard, sans heure ni à continuer").font(HelpyFont.text.size(12)).foregroundStyle(PaperInk.muted).padding(.top, 4)
                 }
             }
             .frame(width: space.size.width, alignment: .topLeading)
