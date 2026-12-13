@@ -14,9 +14,11 @@ public struct HelpyDay: Equatable, Sendable {
     /// The « ⏱️ Time Entry » picker's list.
     public let next: [NextTask]
     public let timeline: [TimelineBlock]
-    /// The Agenda's « sans heure » band.
+    /// The Agenda band's events, then Aujourd'hui's today section.
     public let noHour: [DayItem]
     public let late: [LateTask]
+    /// Aujourd'hui's « Continuer », in Helpy's order: the nearest deadline first.
+    public let continuing: [DayTask]
 }
 
 public struct DayTask: Equatable, Sendable {
@@ -84,6 +86,7 @@ extension HelpyDay {
         }
         noHour = try day.noHour.map { try rows.item($0.kind, $0.path) }
         late = try day.late.map { LateTask(task: try rows.task($0.path), daysLate: $0.daysLate) }
+        continuing = try day.continuing.map { try rows.task($0.path) }
     }
 }
 
@@ -191,11 +194,21 @@ struct DaySection: Decodable {
         let daysLate: Int?
     }
 
+    struct Continuing: Decodable {
+        let path: String
+    }
+
     let timeline: [Placed]
     let noHour: [Banded]
     let late: [Late]
     let next: [Next]
     let running: [String]
+    let continuing: [Continuing]
+
+    enum CodingKeys: String, CodingKey {
+        case timeline, noHour, late, next, running
+        case continuing = "continue"
+    }
 }
 
 /// ISO 8601 times in the index. `_openStart` is the time entry's own `start:` as she or Helpy

@@ -30,6 +30,10 @@ enum Fixtures {
         ["path": "Tâches/call.md", "basename": "call", "name": "Appeler", "importance": 2, "status": "todo", "scheduled": "2026-12-03"],
         ["path": "Tâches/file.md", "basename": "file", "name": "Classer", "status": "todo", "due": "2026-12-03"],
         ["path": "Tâches/late.md", "basename": "late", "name": "Rendre", "importance": 4, "status": "todo", "due": "2026-12-01"],
+        ["path": "Tâches/span-far.md", "basename": "span-far", "name": "Ranger", "importance": 2, "status": "todo",
+         "scheduled": "2026-12-01", "due": "2026-12-09"],
+        ["path": "Tâches/span-near.md", "basename": "span-near", "name": "Trier", "importance": 1, "status": "todo",
+         "scheduled": "2026-12-02", "due": "2026-12-05"],
     ]
 
     static let dayEvents: [[String: Any]] = [
@@ -50,6 +54,10 @@ enum Fixtures {
             ["path": "Tâches/call.md", "start": 570, "daysLate": NSNull()],
         ] as [[String: Any]],
         "running": ["Tâches/write.md", "Tâches/read.md"],
+        "continue": [
+            ["path": "Tâches/span-near.md", "importance": 1, "due": "2026-12-05", "duringLabel": "2 jours", "duringTier": "fresh"],
+            ["path": "Tâches/span-far.md", "importance": 2, "due": "2026-12-09", "duringLabel": "6 jours", "duringTier": "cool"],
+        ] as [[String: Any]],
     ]
 
     /// `_app/.sidecar/tasks-index.json` in schema 2. `day: nil` leaves the section out, as before Helpy published it.

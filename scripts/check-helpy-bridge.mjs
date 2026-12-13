@@ -511,6 +511,17 @@ const cases = {
     assert.ok(fields.scheduled > today, `scheduled ${fields.scheduled}`);
     assert.deepEqual(listsHolding(after, recurring), []);
   },
+  "a spanning task of hers is in continue, the list HelpyDay reads": async () => {
+    const day = dayVault();
+    frozenNow = morning;
+    const spanning = `${TASKS_PATH}/spanning-task.md`;
+    day.memory.add(spanning, note({
+      type: "task", name: "Ranger", status: "todo", importance: 2,
+      scheduled: localDate(new RealDate(2026, 11, 1)), due: localDate(new RealDate(2026, 11, 5)),
+    }));
+    const lists = listsHolding(await tap(day.memory), spanning);
+    assert.ok(lists.includes("continue") && !lists.includes("noHour") && !lists.includes("late"), `lists: ${lists}`);
+  },
   "an agent task is never in her day, even with its chrono running": async () => {
     const day = dayVault();
     frozenNow = morning;

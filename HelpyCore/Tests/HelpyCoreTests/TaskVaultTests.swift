@@ -8,6 +8,8 @@ final class TaskVaultTests: XCTestCase {
     let call = DayTask(path: "Tâches/call.md", name: "Appeler", importance: 2, status: "todo")
     let file = DayTask(path: "Tâches/file.md", name: "Classer", importance: nil, status: "todo")
     let late = DayTask(path: "Tâches/late.md", name: "Rendre", importance: 4, status: "todo")
+    let near = DayTask(path: "Tâches/span-near.md", name: "Trier", importance: 1, status: "todo")
+    let far = DayTask(path: "Tâches/span-far.md", name: "Ranger", importance: 2, status: "todo")
     let dentist = DayEvent(path: "Calendrier/dentiste.md", name: "Dentiste", calendarColor: "#039be5")
 
     func readDay(_ index: String = Fixtures.index()) throws -> HelpyDay {
@@ -27,6 +29,7 @@ final class TaskVaultTests: XCTestCase {
         ])
         XCTAssertEqual(day.noHour, [.due(file), .task(write)])
         XCTAssertEqual(day.late, [LateTask(task: late, daysLate: 2)])
+        XCTAssertEqual(day.continuing, [near, far])
         XCTAssertEqual(day.running.map(\.task.path), ["Tâches/write.md", "Tâches/read.md"])
     }
 
