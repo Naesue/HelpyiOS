@@ -41,12 +41,15 @@ public struct ReminderContent: Equatable {
     public let alarms: [Date]
 }
 
-/// An urgent rappel for the Shortcut to create, Urgent, with `key` as its notes.
+/// An urgent rappel for the Shortcut to create, Urgent, with `link` as its URL and `key` as its notes.
 public struct UrgentReminder: Equatable, Sendable {
     public let title: String
-    /// When it rings: the day's first minute for an all-day one.
+    /// When it rings: `09:00` for a date-only task, or the rappel's local moment.
     public let moment: Date
     public let isAllDay: Bool
+    /// Opens the task in Obsidian.
+    public let link: URL
+    /// The task link on line 1 above Helpy's key line, written into the reminder's notes.
     public let key: String
 }
 
@@ -133,9 +136,11 @@ public struct ReminderSync {
     }
 
     private func pass(_ trigger: ReminderSyncTrigger) throws -> ReminderSyncOutcome {
-        let diff = try vault.reminderDiff(store.reminders())
+        let seenBefore = try vault.seenReminderTasks.load()
+        let diff = try vault.reminderDiff(store.reminders(), seenUuids: seenBefore)
         let urgent: [UrgentReminder] = try trigger == .shortcut ? diff.urgentToCreate.map { try urgentReminder($0) } : []
         try write(diff, removing: trigger == .shortcut ? diff.removals : diff.removalsKeepingUrgentChanges)
+        if diff.seenUuids != seenBefore { try vault.seenReminderTasks.save(diff.seenUuids) }
         for completion in diff.completions { _ = try vault.complete(completion.path) }
         return ReminderSyncOutcome(urgentToCreate: urgent, completedTasks: diff.completions.count, errors: diff.errors)
     }
@@ -170,12 +175,22 @@ public struct ReminderSync {
             guard parts.count == 2 else { throw HelpyError.reminderMomentUnreadable(alarm) }
             return try date(of: Self.components(parts[0], parts[1]), reading: alarm)
         }
-        return ReminderContent(title: reminder.title, notes: reminder.notes, link: ObsidianLink.task(at: reminder.path).url, due: due, alarms: alarms)
+        // iOS Reminders ignores `EKReminder.url`; placing the deep link on line 1
+        // above Helpy's key line keeps it tappable and preserved across restamps.
+        let link = ObsidianLink.task(at: reminder.path).url
+        return ReminderContent(title: reminder.title, notes: "\(link.absoluteString)\n\(reminder.notes)", link: link, due: due, alarms: alarms)
     }
 
     private func urgentReminder(_ reminder: WantedReminder) throws -> UrgentReminder {
         let moment = try date(of: Self.components(reminder.date, reminder.time), reading: "\(reminder.date) \(reminder.time ?? "")")
-        return UrgentReminder(title: reminder.title, moment: moment, isAllDay: reminder.time == nil, key: reminder.notes)
+        let link = ObsidianLink.task(at: reminder.path).url
+        return UrgentReminder(
+            title: reminder.title,
+            moment: moment,
+            isAllDay: reminder.time == nil,
+            link: link,
+            key: "\(link.absoluteString)\n\(reminder.notes)"
+        )
     }
 
     private func date(of components: DateComponents, reading moment: String) throws -> Date {

@@ -18,9 +18,10 @@ final class ReminderSyncTests: XCTestCase {
     }
 
     static func diff(creates: [[String: Any]] = [], updates: [[String: Any]] = [], restamps: [[String: Any]] = [], removals: [[String: Any]] = [],
-                     completions: [[String: Any]] = [], urgentToCreate: [[String: Any]] = [], errors: [[String: Any]] = []) -> [String: Any] {
+                     completions: [[String: Any]] = [], urgentToCreate: [[String: Any]] = [], errors: [[String: Any]] = [],
+                     seenUuids: [String] = []) -> [String: Any] {
         ["creates": creates, "updates": updates, "restamps": restamps, "removals": removals, "completions": completions,
-         "urgentToCreate": urgentToCreate, "errors": errors]
+         "urgentToCreate": urgentToCreate, "errors": errors, "seenUuids": seenUuids]
     }
 
     /// The key line « Écrire » had before its last edit, which left its rappels alone.
@@ -42,8 +43,12 @@ final class ReminderSyncTests: XCTestCase {
         return (outcome, store, root)
     }
 
+    static let link = URL(string: "obsidian://helpy-open-task?uuid=abc")!
+    static let notesWithLink = "\(link.absoluteString)\n\(key)"
+    static let urgentNotesWithLink = "\(link.absoluteString)\n\(urgentKey)"
+
     func content(due: DateComponents, alarms: [Date] = []) -> ReminderContent {
-        ReminderContent(title: "Écrire", notes: Self.key, link: URL(string: "obsidian://helpy-open-task?uuid=abc")!, due: due, alarms: alarms)
+        ReminderContent(title: "Écrire", notes: Self.notesWithLink, link: Self.link, due: due, alarms: alarms)
     }
 
     /// What each pass handed the stand-in bridge's diff.
@@ -130,7 +135,13 @@ final class ReminderSyncTests: XCTestCase {
 
     func testAnUrgentRappelGoesToTheShortcutNeverToTheList() throws {
         let (outcome, store, _) = try sync([Self.diff(urgentToCreate: [Self.urgent()])])
-        let expected = UrgentReminder(title: "Écrire", moment: Fixtures.date(2026, 12, 3, 13, 45), isAllDay: false, key: Self.urgentKey)
+        let expected = UrgentReminder(
+            title: "Écrire",
+            moment: Fixtures.date(2026, 12, 3, 13, 45),
+            isAllDay: false,
+            link: Self.link,
+            key: Self.urgentNotesWithLink
+        )
         XCTAssertEqual(outcome.urgentToCreate, [expected])
         XCTAssertEqual(store.created, [])
     }
@@ -175,7 +186,8 @@ final class ReminderSyncTests: XCTestCase {
     func testTheShortcutAppliesAnUrgentChangeWholeAndReturnsTheRappel() throws {
         let (outcome, store, _) = try sync([Self.movedUrgentDiff()], listed: Self.movedUrgentListed, trigger: .shortcut)
         XCTAssertEqual(store.removed, ["urgent", "gone"])
-        XCTAssertEqual(outcome.urgentToCreate.map(\.key), [Self.urgentKey])
+        XCTAssertEqual(outcome.urgentToCreate.map(\.key), [Self.urgentNotesWithLink])
+        XCTAssertEqual(outcome.urgentToCreate.map(\.link), [Self.link])
         XCTAssertEqual(store.created.count, 1)
     }
 
@@ -192,7 +204,7 @@ final class ReminderSyncTests: XCTestCase {
         let unreadable: [String: Any] = ["uuid": "bad", "path": "Tâches/bad.md", "why": why]
         let (outcome, store, _) = try sync([Self.diff(creates: [Self.wanted()], urgentToCreate: [Self.urgent()], errors: [unreadable])])
         XCTAssertEqual(outcome.errors, [ReminderTaskError(uuid: "bad", path: "Tâches/bad.md", why: why)])
-        XCTAssertEqual(outcome.urgentToCreate.map(\.key), [Self.urgentKey])
+        XCTAssertEqual(outcome.urgentToCreate.map(\.key), [Self.urgentNotesWithLink])
         XCTAssertEqual(store.created.count, 1)
         XCTAssertEqual(store.commits, 1)
     }
@@ -230,7 +242,18 @@ final class ReminderSyncTests: XCTestCase {
         let listed = [ListedReminder(id: "r1", notes: Self.key, isCompleted: true), ListedReminder(id: "hers", notes: nil, isCompleted: false)]
         let (_, _, root) = try sync([Self.diff()], listed: listed)
         let reminders = [Seen.Reminder(id: "r1", notes: Self.key, isCompleted: true), Seen.Reminder(id: "hers", notes: nil, isCompleted: false)]
-        XCTAssertEqual(try seen(root), [Seen(reminders: reminders, writer: "phone")])
+        XCTAssertEqual(try seen(root), [Seen(reminders: reminders, writer: "phone", seenUuids: [])])
+    }
+
+    func testSeenTaskUuidsPersistAcrossSyncs() throws {
+        let (vault, root) = try Fixtures.reminderVault(diffs: [
+            Self.diff(seenUuids: ["abc", "def"]),
+            Self.diff(seenUuids: ["abc", "def"]),
+        ], [Self.path: Self.task])
+        let store = FakeReminderStore([])
+        _ = try ReminderSync(store: store, vault: vault, calendar: Fixtures.calendar).run(.appOpened)
+        _ = try ReminderSync(store: store, vault: vault, calendar: Fixtures.calendar).run(.appOpened)
+        XCTAssertEqual(try seen(root).map(\.seenUuids), [[], ["abc", "def"]])
     }
 
     func testAMomentHelpyCannotHaveMeantFailsBeforeAnythingIsWritten() throws {
@@ -270,6 +293,7 @@ struct Seen: Decodable, Equatable {
 
     let reminders: [Reminder]
     let writer: String
+    let seenUuids: [String]
 }
 
 /// The « Helpy » list in memory: what `ReminderSync` wrote, in order.

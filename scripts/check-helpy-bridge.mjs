@@ -300,9 +300,9 @@ function dayVault() {
 
 /// One sync's diff as ReminderBridge.diff asks for it: a boot, Helpy's diff of the phone's list
 /// (JSON both ways, as in Swift), the parses kept for the next boot.
-async function reminderDiff(memory, listed) {
+async function reminderDiff(memory, listed, seenUuids = []) {
   const { shim, bridge } = await bootObsidianBridge(memory, "createReminderBridge");
-  const changes = JSON.parse(JSON.stringify(await bridge.diff(JSON.parse(JSON.stringify(listed)), "phone")));
+  const changes = JSON.parse(JSON.stringify(await bridge.diff(JSON.parse(JSON.stringify(listed)), "phone", JSON.parse(JSON.stringify(seenUuids)))));
   memory.rememberedFrontmatter = shim.rememberedFrontmatter();
   return changes;
 }
@@ -312,8 +312,9 @@ const LOCAL_MOMENT = /^\d{4}-\d\d-\d\dT\d\d:\d\d$/;
 /// Every field ReminderBridge.swift decodes, in the shape it decodes: a change is lost, or
 /// fails the phone's sync, when Helpy renames or retypes one.
 function assertPhoneDecodes(changes) {
-  const lists = ["creates", "updates", "restamps", "removals", "completions", "urgentToCreate", "errors"];
+  const lists = ["creates", "updates", "restamps", "removals", "completions", "urgentToCreate", "errors", "seenUuids"];
   assert.deepEqual(lists.filter((list) => !Array.isArray(changes[list])), [], `not lists in ${JSON.stringify(changes)}`);
+  assert.ok(changes.seenUuids.every((uuid) => typeof uuid === "string"), `bad seenUuids: ${JSON.stringify(changes.seenUuids)}`);
   const wanted = [...changes.creates, ...changes.urgentToCreate, ...changes.updates.map((update) => update.reminder)];
   for (const reminder of wanted) {
     const shape = ["uuid", "path", "title", "date", "notes"].every((field) => typeof reminder[field] === "string")
@@ -554,9 +555,15 @@ const cases = {
       { path: task, title: "Écrire", date: today, time: "14:00", alarms: [`${today}T13:45`, `${today}T14:00`] },
     ]);
     assert.deepEqual(empty.urgentToCreate.map(({ date, time }) => ({ date, time })), [{ date: today, time: "13:00" }]);
-    const ticked = await reminderDiff(memory, [{ id: "ticked", notes: empty.creates[0].notes, isCompleted: true }]);
+    const ticked = await reminderDiff(memory, [
+      { id: "ticked", notes: empty.creates[0].notes, isCompleted: true },
+      { id: "pc-only", notes: "helpy:made-on-pc:normal:0:00000000", isCompleted: false },
+      { id: "deleted-here", notes: "helpy:deleted-on-phone:normal:0:00000000", isCompleted: false },
+    ], ["deleted-on-phone"]);
     assertPhoneDecodes(ticked);
     assert.deepEqual(ticked.completions.map(({ path }) => path), [task]);
+    assert.deepEqual(ticked.removals, [{ id: "deleted-here", uuid: "deleted-on-phone", slot: "normal" }]);
+    assert.deepEqual(ticked.seenUuids, ["deleted-on-phone", "rappel-task"]);
     assert.deepEqual(memory.windowReaches.filter((text) => /^window\s*\??\.\s*customJS/.test(text)), [], "window.customJS reached");
   },
   "a task edit that leaves its rappels alone restamps its reminder in place, her notes kept": async () => {

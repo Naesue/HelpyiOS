@@ -175,7 +175,7 @@ enum Fixtures {
         if (!obsidian?.app || typeof platform?.log !== "function") throw new Error("stand-in: no shim or platform");
         const { adapter } = obsidian.app.vault;
         return {
-          diff: async (reminders, writer) => {
+          diff: async (reminders, writer, seenUuids = []) => {
             const byListPath = "Fake/reminder-diffs-by-list.json";
             if (await adapter.exists(byListPath)) {
               const listKey = reminders.map(({ id }) => id).join(",");
@@ -185,7 +185,7 @@ enum Fixtures {
             }
             const seenPath = "Fake/reminders-seen.json";
             const seen = (await adapter.exists(seenPath)) ? JSON.parse(await adapter.read(seenPath)) : [];
-            await adapter.write(seenPath, JSON.stringify([...seen, { reminders, writer }]));
+            await adapter.write(seenPath, JSON.stringify([...seen, { reminders, writer, seenUuids }]));
             return JSON.parse(await adapter.read("Fake/reminder-diffs.json"))[seen.length];
           },
         };

@@ -20,13 +20,15 @@ struct ReminderBridge {
         runtime = booted.runtime
     }
 
-    /// What Helpy asks the phone to change, given the list as it stands; the parses this boot made
-    /// are kept for the next one.
-    func diff(_ listed: [ListedReminder]) throws -> ReminderDiff {
+    /// What Helpy asks the phone to change, given the list as it stands and the task uuids this
+    /// phone has seen before; the parses this boot made are kept for the next one.
+    func diff(_ listed: [ListedReminder], seenUuids: [String]) throws -> ReminderDiff {
         let listedJSON = try VaultHost.json(listed)
+        let seenJSON = try VaultHost.json(seenUuids)
         let json: JSValue = runtime.context.objectForKeyedSubscript("JSON")
         let reminders: JSValue = json.invokeMethod("parse", withArguments: [listedJSON])
-        let changes = try runtime.call("diff", [reminders, Self.writer])
+        let seen: JSValue = json.invokeMethod("parse", withArguments: [seenJSON])
+        let changes = try runtime.call("diff", [reminders, Self.writer, seen])
         let text: JSValue = json.invokeMethod("stringify", withArguments: [changes])
         try HelpyRuntime.rethrowException(in: runtime.context)
         try obsidian.rememberFrontmatter()
@@ -51,6 +53,8 @@ struct ReminderDiff: Decodable {
     let urgentToCreate: [WantedReminder]
     /// The tasks with a rappel Helpy cannot read, in no other list.
     let errors: [ReminderTaskError]
+    /// The task uuids this phone has now seen (prior ones merged with the vault's), to persist.
+    let seenUuids: [String]
 
     struct Update: Decodable {
         let id: String
@@ -89,7 +93,7 @@ struct WantedReminder: Decodable, Equatable {
 }
 
 extension TaskVault {
-    func reminderDiff(_ listed: [ListedReminder]) throws -> ReminderDiff {
-        try ReminderBridge(files: files, cache: cache).diff(listed)
+    func reminderDiff(_ listed: [ListedReminder], seenUuids: [String]) throws -> ReminderDiff {
+        try ReminderBridge(files: files, cache: cache).diff(listed, seenUuids: seenUuids)
     }
 }

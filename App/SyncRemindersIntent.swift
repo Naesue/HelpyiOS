@@ -1,4 +1,5 @@
 import AppIntents
+import Foundation
 import HelpyCore
 import os
 import WidgetKit
@@ -34,6 +35,7 @@ struct UrgentReminderEntity: AppEntity {
     @Property(title: "Titre") var title: String
     @Property(title: "Moment") var moment: Date
     @Property(title: "Toute la journée") var isAllDay: Bool
+    @Property(title: "Lien") var link: URL
     @Property(title: "Clé") var key: String
 
     var displayRepresentation: DisplayRepresentation {
@@ -41,10 +43,11 @@ struct UrgentReminderEntity: AppEntity {
     }
 
     init(_ urgent: UrgentReminder) {
-        id = urgent.key
+        id = urgent.key.split(separator: "\n").last.map(String.init) ?? urgent.key
         title = urgent.title
         moment = urgent.moment
         isAllDay = urgent.isAllDay
+        link = urgent.link
         key = urgent.key
     }
 }
