@@ -20,6 +20,16 @@ struct VaultFiles {
         try coordinate(url(relativePath), writing: false) { try String(contentsOf: $0, encoding: .utf8) }
     }
 
+    /// Reads the file when present, returning `nil` only if it vanished (`ENOENT`); every other
+    /// error (permissions, unreadable UTF-8, coordination failure) still throws.
+    func readIfPresent(_ relativePath: String) throws -> String? {
+        do {
+            return try read(relativePath)
+        } catch where Self.isNoSuchFile(error) {
+            return nil
+        }
+    }
+
     /// Reads, transforms and writes back under one write claim, so no other writer slips in between.
     func update(_ relativePath: String, _ transform: (String) throws -> String) throws {
         try coordinate(url(relativePath), writing: true) { fileURL in
@@ -43,8 +53,11 @@ struct VaultFiles {
     /// Nil when nothing is at the path.
     func stat(_ relativePath: String) throws -> FileStat? {
         try coordinate(url(relativePath), writing: false) { itemURL in
-            guard FileManager.default.fileExists(atPath: itemURL.path) else { return nil }
-            return try FileStat(FileManager.default.attributesOfItem(atPath: itemURL.path), of: relativePath)
+            do {
+                return try FileStat(FileManager.default.attributesOfItem(atPath: itemURL.path), of: relativePath)
+            } catch where Self.isNoSuchFile(error) {
+                return nil
+            }
         }
     }
 
@@ -52,7 +65,13 @@ struct VaultFiles {
     func list(_ relativePath: String) throws -> FolderListing {
         try coordinate(url(relativePath), writing: false) { folderURL in
             let children = try FileManager.default.contentsOfDirectory(at: folderURL, includingPropertiesForKeys: [.isDirectoryKey])
-            let paths = try children.map { (path: vaultPath(relativePath, $0.lastPathComponent), isFolder: try $0.isFolder) }
+            let paths: [(path: String, isFolder: Bool)] = try children.compactMap { childURL in
+                do {
+                    return (path: vaultPath(relativePath, childURL.lastPathComponent), isFolder: try childURL.isFolder)
+                } catch where Self.isNoSuchFile(error) {
+                    return nil
+                }
+            }
             return FolderListing(files: paths.filter { !$0.isFolder }.map { $0.path }, folders: paths.filter { $0.isFolder }.map { $0.path })
         }
     }
@@ -74,6 +93,16 @@ struct VaultFiles {
 
     private func vaultPath(_ folder: String, _ name: String) -> String {
         (folder.isEmpty ? name : "\(folder)/\(name)").precomposedStringWithCanonicalMapping
+    }
+
+    private static func isNoSuchFile(_ error: Error) -> Bool {
+        if let cocoa = error as? CocoaError, cocoa.code == .fileReadNoSuchFile || cocoa.code == .fileNoSuchFile {
+            return true
+        }
+        if let posix = error as? POSIXError, posix.code == .ENOENT {
+            return true
+        }
+        return false
     }
 
     private func coordinate<T>(_ fileURL: URL, writing: Bool, _ body: (URL) throws -> T) throws -> T {

@@ -184,4 +184,48 @@ final class ObsidianAppTests: XCTestCase {
         try "---\ntype: archived\n---\n".write(to: root.appendingPathComponent("Archive/HelpyiOS.md"), atomically: true, encoding: .utf8)
         XCTAssertEqual(try boot().run(readBoth).toString(), #"{"types":["project","archived"],"parsed":["type: archived"]}"#)
     }
+
+    func testANoteDeletedAfterBootLeavesTheCacheInsteadOfFailing() throws {
+        let shim = try boot()
+        try FileManager.default.removeItem(at: root.appendingPathComponent("Tâches/a.md"))
+        let seen = try shim.run(#"""
+        async (app) => {
+          const vanished = app.vault.getAbstractFileByPath("Tâches/a.md");
+          const cache = app.metadataCache.getFileCache(vanished);
+          const other = app.metadataCache.getFileCache(app.vault.getAbstractFileByPath("Projets/HelpyiOS.md")).frontmatter.type;
+          return JSON.stringify({
+            cache,
+            other,
+            listed: app.vault.getMarkdownFiles().some((file) => file.path === "Tâches/a.md"),
+            byPath: app.vault.getAbstractFileByPath("Tâches/a.md"),
+            byLink: app.metadataCache.getFirstLinkpathDest("a", ""),
+          });
+        }
+        """#)
+        XCTAssertEqual(seen.toString(), #"{"cache":null,"other":"project","listed":false,"byPath":null,"byLink":null}"#)
+        try shim.obsidian.rememberFrontmatter()
+        let saved = try FrontmatterCache(folder: cacheFolder).load()
+        XCTAssertFalse(saved.contains("Tâches/a.md"), saved)
+        XCTAssertTrue(saved.contains("Projets/HelpyiOS.md"), saved)
+    }
+
+    func testExplicitReadsAndWritesOnAMissingNoteStillFailLoud() throws {
+        let shim = try boot()
+        try FileManager.default.removeItem(at: root.appendingPathComponent("Tâches/a.md"))
+        XCTAssertThrowsError(try shim.run(#"async (app) => app.vault.read(app.vault.getAbstractFileByPath("Tâches/a.md"))"#)) {
+            XCTAssertTrue(HelpyError.describe($0).contains("a.md"), HelpyError.describe($0))
+        }
+        XCTAssertThrowsError(try shim.run(#"async (app) => app.fileManager.processFrontMatter(app.vault.getAbstractFileByPath("Tâches/a.md"), () => {})"#)) {
+            XCTAssertTrue(HelpyError.describe($0).contains("a.md"), HelpyError.describe($0))
+        }
+    }
+
+    func testNonMissingReadErrorsStillFailLoudInGetFileCache() throws {
+        try Data([0xFF, 0xFE]).write(to: root.appendingPathComponent("Corrupt.md"))
+        let shim = try boot()
+        XCTAssertThrowsError(try shim.run(#"async (app) => app.metadataCache.getFileCache(app.vault.getAbstractFileByPath("Corrupt.md"))"#)) {
+            guard case .helpyCodeFailed(let message)? = $0 as? HelpyError else { return XCTFail(HelpyError.describe($0)) }
+            XCTAssertTrue(message.contains("Corrupt.md"), message)
+        }
+    }
 }

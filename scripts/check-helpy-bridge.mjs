@@ -128,6 +128,13 @@ class MemoryVault {
     return readFileSync(join(vault, path), "utf8");
   }
 
+  readIfPresent(path) {
+    this.readPaths.add(path);
+    if (this.written.has(path)) return this.written.get(path).text;
+    if (!this.isOnDisk(path) || !existsSync(join(vault, path))) return null;
+    return readFileSync(join(vault, path), "utf8");
+  }
+
   write(path, text) {
     assert.ok(!parentOf(path) || this.statOf(parentOf(path))?.folder, `${path}: no folder ${parentOf(path)}`);
     this.written.set(path, { text, mtime: ++this.mtime });
@@ -603,6 +610,23 @@ const cases = {
     ].filter((entry) => entry.includes(keyed.id) || entry.includes("unreadable-rappel-task"));
     assert.deepEqual(touched, [], "the unreadable task's reminder was changed");
     assert.deepEqual(changes.creates.map(({ path, time, alarms }) => ({ path, time, alarms })), [{ path: readable, time: "14:00", alarms: [`${today}T13:45`] }]);
+  },
+  "a task note deleted between boot and reminder diff leaves the scan without failing": async () => {
+    frozenNow = morning;
+    const today = localDate(morning);
+    const kept = `${TASKS_PATH}/kept-task.md`;
+    const vanished = `${TASKS_PATH}/vanished-task.md`;
+    const memory = new MemoryVault(["_app"], {
+      [kept]: note({ type: "task", name: "Écrire", status: "todo", scheduled: `${today}T14:00`, dateModified: "2026-12-02T08:00:00.000Z", reminders: [rappel("-PT15M")] }),
+      [vanished]: note({ type: "task", name: "Supprimée", status: "todo", scheduled: `${today}T15:00`, dateModified: "2026-12-02T08:00:00.000Z", reminders: [rappel("-PT15M")] }),
+    });
+    const { shim, bridge } = await bootObsidianBridge(memory, "createReminderBridge");
+    memory.written.delete(vanished);
+    const changes = JSON.parse(JSON.stringify(await bridge.diff([], "phone", [])));
+    assertPhoneDecodes(changes);
+    assert.deepEqual(changes.creates.map(({ path }) => path), [kept]);
+    assert.deepEqual(changes.seenUuids, ["kept-task"]);
+    assert.equal(vanished in JSON.parse(shim.rememberedFrontmatter()), false, "vanished note kept in frontmatter cache");
   },
   "the reminder diff reads every task note of the vault": async () => {
     frozenNow = new RealDate();

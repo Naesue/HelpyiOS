@@ -71,6 +71,18 @@ struct ObsidianApp {
         return entry;
       }
 
+      function forget(path) {
+        const existing = entries.get(path);
+        entries.delete(path);
+        delete remembered[path];
+        if (existing?.extension === "md") {
+          const name = existing.basename.toLowerCase();
+          const remaining = (notesByName.get(name) ?? []).filter((entry) => entry !== existing);
+          if (remaining.length) notesByName.set(name, remaining);
+          else notesByName.delete(name);
+        }
+      }
+
       function entryAt(path) {
         if (entries.has(path)) return entries.get(path);
         const stat = isHidden(path) ? null : statOf(path);
@@ -123,13 +135,21 @@ struct ObsidianApp {
         }
       }
 
+      const MISSING = Symbol("missing");
+
       // A note keeps its parse while its mtime and size hold. Helpy gets a copy, so nothing it
-      // changes in memory reaches what is kept for the next boot.
+      // changes in memory reaches what is kept for the next boot. A note deleted on disk since
+      // boot leaves the shim instead of failing the vault scan, matching Obsidian's metadata cache.
       function frontmatterOf(file) {
         const { mtime, size } = file.stat;
         let known = remembered[file.path];
         if (!known || known.mtime !== mtime || known.size !== size) {
-          known = remembered[file.path] = { mtime, size, frontmatter: cachedParse(host.read(file.path)) };
+          const text = host.readIfPresent(file.path);
+          if (text == null) {
+            forget(file.path);
+            return MISSING;
+          }
+          known = remembered[file.path] = { mtime, size, frontmatter: cachedParse(text) };
         }
         if (!handedOut.has(known)) handedOut.set(known, copy(known.frontmatter));
         return handedOut.get(known);
@@ -138,9 +158,10 @@ struct ObsidianApp {
       const copy = (value) => (value === undefined ? undefined : JSON.parse(JSON.stringify(value)));
 
       function getFileCache(file) {
-        if (!file) return null;
+        if (!file || !entries.has(file.path)) return null;
         if (file.extension !== "md") return {};
         const frontmatter = frontmatterOf(file);
+        if (frontmatter === MISSING) return null;
         return frontmatter === undefined ? {} : { frontmatter };
       }
 
