@@ -15,6 +15,7 @@ struct VaultHost {
         let host = JSValue(newObjectIn: context)!
         host.setValue(rememberedFrontmatter, forProperty: "rememberedFrontmatter")
         host.setValue(read, forProperty: "read")
+        host.setValue(readIfPresent, forProperty: "readIfPresent")
         host.setValue(write, forProperty: "write")
         host.setValue(stat, forProperty: "stat")
         host.setValue(list, forProperty: "list")
@@ -29,6 +30,10 @@ struct VaultHost {
 
     var read: @convention(block) (String) -> String? {
         { path in HabitHost.surfacing { try files.read(path) } }
+    }
+
+    var readIfPresent: @convention(block) (String) -> String? {
+        { path in HabitHost.surfacing { try files.readIfPresent(path) } ?? nil }
     }
 
     var write: @convention(block) (String, String) -> Void {
