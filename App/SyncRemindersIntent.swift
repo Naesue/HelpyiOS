@@ -43,7 +43,7 @@ struct UrgentReminderEntity: AppEntity {
     }
 
     init(_ urgent: UrgentReminder) {
-        id = urgent.key.split(separator: "\n").last.map(String.init) ?? urgent.key
+        id = urgent.key
         title = urgent.title
         moment = urgent.moment
         isAllDay = urgent.isAllDay

@@ -49,7 +49,8 @@ public struct UrgentReminder: Equatable, Sendable {
     public let isAllDay: Bool
     /// Opens the task in Obsidian.
     public let link: URL
-    /// The task link on line 1 above Helpy's key line, written into the reminder's notes.
+    /// Helpy's key line, written into the reminder's notes so the next sync finds it again.
+    /// The Shortcut attaches `link` separately as the reminder's URL pill (`Lien`).
     public let key: String
 }
 
@@ -183,13 +184,12 @@ public struct ReminderSync {
 
     private func urgentReminder(_ reminder: WantedReminder) throws -> UrgentReminder {
         let moment = try date(of: Self.components(reminder.date, reminder.time), reading: "\(reminder.date) \(reminder.time ?? "")")
-        let link = ObsidianLink.task(at: reminder.path).url
         return UrgentReminder(
             title: reminder.title,
             moment: moment,
             isAllDay: reminder.time == nil,
-            link: link,
-            key: "\(link.absoluteString)\n\(reminder.notes)"
+            link: ObsidianLink.task(at: reminder.path).url,
+            key: reminder.notes
         )
     }
 

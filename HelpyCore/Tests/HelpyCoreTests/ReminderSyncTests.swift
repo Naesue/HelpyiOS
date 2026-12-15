@@ -45,7 +45,6 @@ final class ReminderSyncTests: XCTestCase {
 
     static let link = URL(string: "obsidian://helpy-open-task?uuid=abc")!
     static let notesWithLink = "\(link.absoluteString)\n\(key)"
-    static let urgentNotesWithLink = "\(link.absoluteString)\n\(urgentKey)"
 
     func content(due: DateComponents, alarms: [Date] = []) -> ReminderContent {
         ReminderContent(title: "Écrire", notes: Self.notesWithLink, link: Self.link, due: due, alarms: alarms)
@@ -140,7 +139,7 @@ final class ReminderSyncTests: XCTestCase {
             moment: Fixtures.date(2026, 12, 3, 13, 45),
             isAllDay: false,
             link: Self.link,
-            key: Self.urgentNotesWithLink
+            key: Self.urgentKey
         )
         XCTAssertEqual(outcome.urgentToCreate, [expected])
         XCTAssertEqual(store.created, [])
@@ -186,7 +185,7 @@ final class ReminderSyncTests: XCTestCase {
     func testTheShortcutAppliesAnUrgentChangeWholeAndReturnsTheRappel() throws {
         let (outcome, store, _) = try sync([Self.movedUrgentDiff()], listed: Self.movedUrgentListed, trigger: .shortcut)
         XCTAssertEqual(store.removed, ["urgent", "gone"])
-        XCTAssertEqual(outcome.urgentToCreate.map(\.key), [Self.urgentNotesWithLink])
+        XCTAssertEqual(outcome.urgentToCreate.map(\.key), [Self.urgentKey])
         XCTAssertEqual(outcome.urgentToCreate.map(\.link), [Self.link])
         XCTAssertEqual(store.created.count, 1)
     }
@@ -204,7 +203,7 @@ final class ReminderSyncTests: XCTestCase {
         let unreadable: [String: Any] = ["uuid": "bad", "path": "Tâches/bad.md", "why": why]
         let (outcome, store, _) = try sync([Self.diff(creates: [Self.wanted()], urgentToCreate: [Self.urgent()], errors: [unreadable])])
         XCTAssertEqual(outcome.errors, [ReminderTaskError(uuid: "bad", path: "Tâches/bad.md", why: why)])
-        XCTAssertEqual(outcome.urgentToCreate.map(\.key), [Self.urgentNotesWithLink])
+        XCTAssertEqual(outcome.urgentToCreate.map(\.key), [Self.urgentKey])
         XCTAssertEqual(store.created.count, 1)
         XCTAssertEqual(store.commits, 1)
     }

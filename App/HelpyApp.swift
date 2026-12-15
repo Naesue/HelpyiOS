@@ -30,7 +30,9 @@ struct VaultScreen: View {
                 }
                 if !model.failures.isEmpty {
                     Section("Erreur") {
-                        ForEach(model.failures.indices, id: \.self) { Text(model.failures[$0]).foregroundStyle(.red) }
+                        ForEach(Array(model.failures.enumerated()), id: \.offset) { _, message in
+                            Text(message).foregroundStyle(.red)
+                        }
                     }
                 }
                 Section("Habitudes du jour") {
