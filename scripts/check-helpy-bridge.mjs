@@ -537,7 +537,7 @@ const cases = {
     frozenNow = morning;
     for (const verb of [undefined, "start", "stop", "complete"]) await tap(day.memory, verb, day.herTask);
     assert.deepEqual(day.memory.windowReaches.filter((text) => /^window\s*\??\.\s*customJS/.test(text)), [], "window.customJS reached");
-    assert.deepEqual([...day.memory.readPaths].filter((path) => path.startsWith("_app/CustomJS/") && path.endsWith(".js")), [], "CustomJS code read");
+    assert.deepEqual([...day.memory.readPaths].filter((path) => path.startsWith("_app/helpy-plugin/") || path.startsWith("_app/datacore-build/")), [], "service code read (_app/helpy-plugin/ or _app/datacore-build/)");
   },
   "the reminder diff gives the phone one reminder per task, the Shortcut its urgent rappels, a tick its task": async () => {
     frozenNow = morning;
