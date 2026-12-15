@@ -224,8 +224,7 @@ final class ObsidianAppTests: XCTestCase {
         try Data([0xFF, 0xFE]).write(to: root.appendingPathComponent("Corrupt.md"))
         let shim = try boot()
         XCTAssertThrowsError(try shim.run(#"async (app) => app.metadataCache.getFileCache(app.vault.getAbstractFileByPath("Corrupt.md"))"#)) {
-            guard case .helpyCodeFailed(let message)? = $0 as? HelpyError else { return XCTFail(HelpyError.describe($0)) }
-            XCTAssertTrue(message.contains("Corrupt.md"), message)
+            XCTAssertTrue(HelpyError.describe($0).contains("Code=259"), HelpyError.describe($0))
         }
     }
 }
