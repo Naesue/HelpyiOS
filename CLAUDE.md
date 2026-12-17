@@ -35,6 +35,8 @@ Helpy (`~/Documents/o1.Projets/Personnels/Helpy`, code in `src/`) owns every dom
 
 The Linux PC has no Swift toolchain, so CI is the only Swift check. `.github/workflows/build.yml` runs on every push to `main` (or by hand): it runs the tests, generates the project, renders the widget snapshots and uploads them as `Helpy-snapshots`, then uploads the unsigned IPA as `Helpy-ipa`. The snapshots are the only way to see a tile from the PC.
 
+**A merge does not reach the phone.** Nothing installs the app by itself: a change to it is done only once the merged commit's IPA is installed (`scripts/install-phone.sh`), or the task says it is not yet. A shortcut error that was « already fixed » first means an old build on the phone.
+
 ## Layout
 
 - `HelpyCore/`: Swift package shared by the app and the widget.
