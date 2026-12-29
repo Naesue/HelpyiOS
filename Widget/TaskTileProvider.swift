@@ -71,17 +71,19 @@ struct DayEntry<Content>: TimelineEntry {
         }
     }
 
-    /// The midnight that ends this entry's day.
-    var nextMidnight: Date {
-        Calendar.current.date(byAdding: .day, value: 1, to: Calendar.current.startOfDay(for: date))!
-    }
-
     /// This entry again every `step` seconds, `count` times, none past midnight: the next day
     /// needs Helpy's new day.
     func redrawn(every step: TimeInterval, count: Int) -> [DayEntry] {
         (0..<count).map { date.addingTimeInterval(Double($0) * step) }
-            .filter { $0 < nextMidnight }
+            .filter { $0 < date.nextMidnight }
             .map { DayEntry(date: $0, state: state, notices: notices) }
+    }
+}
+
+extension Date {
+    /// The midnight that ends its day.
+    var nextMidnight: Date {
+        Calendar.current.date(byAdding: .day, value: 1, to: Calendar.current.startOfDay(for: self))!
     }
 }
 

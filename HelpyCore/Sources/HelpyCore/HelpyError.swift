@@ -51,7 +51,7 @@ public enum HelpyError: LocalizedError, Equatable {
         case .dayNotPublished: return "Helpy n’a pas encore publié la journée : ouvre Obsidian sur l’iPhone."
         case .dayRowMissing(let path): return "La journée de Helpy cite \(path), absent de tasks-index.json."
         case .chronoNotComputed(let name): return "Helpy n’a pas encore compté le chrono de « \(name) » : ouvre Obsidian sur l’iPhone."
-        case .dayNotToday: return "La journée n’est pas à jour : ouvre Obsidian sur l’iPhone."
+        case .dayNotToday: return "Helpy a republié la journée, mais pas à la date de l’iPhone."
         case .importanceOutsidePalette(let name, let level): return "« \(name) » a l’importance \(level), hors de la palette de Helpy (0 à 4)."
         case .linkNotForObsidian(let link): return "Lien refusé : \(link) n’ouvre pas Obsidian."
         case .eventColourUnreadable(let name, let value):

@@ -32,8 +32,7 @@ struct HabitProvider: TimelineProvider {
     }
 
     static func nextRefresh(after now: Date) -> Date {
-        let midnight = Calendar.current.date(byAdding: .day, value: 1, to: Calendar.current.startOfDay(for: now))!
-        return min(now.addingTimeInterval(30 * 60), midnight)
+        min(now.addingTimeInterval(30 * 60), now.nextMidnight)
     }
 }
 

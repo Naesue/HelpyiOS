@@ -84,7 +84,7 @@ struct NextSuggestionIntent: AppIntent {
     static let isDiscoverable = false
 
     func perform() async throws -> some IntentResult {
-        try TaskTap.run("Autre tâche") { container, vault in try container.showNextSuggestion(in: vault.day()) }
+        try TaskTap.run("Autre tâche") { container, vault in try container.showNextSuggestion(in: vault.day(on: Date())) }
         return .result()
     }
 }

@@ -125,6 +125,6 @@ final class AgendaTileSnapshotTests: XCTestCase {
     }
 
     func testTheRedBanner() throws {
-        try render("grand-agenda-erreur", .failed("La journée n’est pas à jour : ouvre Obsidian sur l’iPhone."))
+        try render("grand-agenda-erreur", .failed("Helpy a republié la journée, mais pas à la date de l’iPhone."))
     }
 }

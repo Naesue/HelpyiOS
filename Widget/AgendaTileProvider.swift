@@ -36,9 +36,8 @@ struct AgendaTileProvider: TimelineProvider {
     }
 
     func getTimeline(in context: Context, completion: @escaping (Timeline<AgendaEntry>) -> Void) {
-        let entries = Self.entries(at: Date())
-        let inAnHour = entries[0].date.addingTimeInterval(60 * 60)
-        completion(Timeline(entries: entries, policy: .after(min(inAnHour, entries[0].nextMidnight))))
+        let now = Date()
+        completion(Timeline(entries: Self.entries(at: now), policy: .after(min(now.addingTimeInterval(60 * 60), now.nextMidnight))))
     }
 
     /// Her day each quarter hour, after the crossed-out task of a done tap just made. Both tiles
