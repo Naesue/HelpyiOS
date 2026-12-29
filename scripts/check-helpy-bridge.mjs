@@ -519,6 +519,15 @@ const cases = {
     assert.ok(fields.scheduled > today, `scheduled ${fields.scheduled}`);
     assert.deepEqual(listsHolding(after, recurring), []);
   },
+  "a refresh past midnight publishes the new day, the task left undone late": async () => {
+    const day = dayVault();
+    frozenNow = morning;
+    await tap(day.memory);
+    frozenNow = new RealDate(2026, 11, 3, 0, 1);
+    const after = await tap(day.memory);
+    assert.equal(JSON.parse(day.memory.read(INDEX)).today, localDate(frozenNow));
+    assert.ok(listsHolding(after, day.herTask).includes("late"), `her task: ${listsHolding(after, day.herTask)}`);
+  },
   "a spanning task of hers is in continue, the list HelpyDay reads": async () => {
     const day = dayVault();
     frozenNow = morning;

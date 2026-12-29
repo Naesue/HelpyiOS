@@ -66,7 +66,7 @@ final class SmallTileSnapshotTests: XCTestCase {
     }
 
     func testTheRedBanner() throws {
-        try render("petit-erreur", .failed("La journée n’est pas à jour : ouvre Obsidian sur l’iPhone."))
+        try render("petit-erreur", .failed("Helpy a republié la journée, mais pas à la date de l’iPhone."))
     }
 }
 

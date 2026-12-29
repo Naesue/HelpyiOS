@@ -45,7 +45,7 @@ enum TileState<Content> {
     case failed(String)
 }
 
-/// A task tile's entry. Any failure, a day Helpy built for another date included, is the banner.
+/// A task tile's entry. Any failure is the banner.
 struct DayEntry<Content>: TimelineEntry {
     let date: Date
     let state: TileState<Content>
@@ -74,19 +74,16 @@ struct DayEntry<Content>: TimelineEntry {
     /// This entry again every `step` seconds, `count` times, none past midnight: the next day
     /// needs Helpy's new day.
     func redrawn(every step: TimeInterval, count: Int) -> [DayEntry] {
-        let midnight = Calendar.current.date(byAdding: .day, value: 1, to: Calendar.current.startOfDay(for: date))!
-        return (0..<count).map { date.addingTimeInterval(Double($0) * step) }
-            .filter { $0 < midnight }
+        (0..<count).map { date.addingTimeInterval(Double($0) * step) }
+            .filter { $0 < date.nextMidnight }
             .map { DayEntry(date: $0, state: state, notices: notices) }
     }
 }
 
-extension TaskVault {
-    /// Her day, refused when Helpy built it for another date than the device's.
-    func day(on now: Date) throws -> HelpyDay {
-        let day = try self.day()
-        guard day.today == DayKey.of(now) else { throw HelpyError.dayNotToday }
-        return day
+extension Date {
+    /// The midnight that ends its day.
+    var nextMidnight: Date {
+        Calendar.current.date(byAdding: .day, value: 1, to: Calendar.current.startOfDay(for: self))!
     }
 }
 
@@ -128,16 +125,5 @@ extension TileTask {
         let level = try fields.importance(of: task)
         guard Palette.importance.indices.contains(level) else { throw HelpyError.importanceOutsidePalette(name: task.name, level: level) }
         self.init(name: task.name, path: task.path, level: level)
-    }
-}
-
-/// The device's date as Helpy writes `today`.
-enum DayKey {
-    static func of(_ date: Date) -> String {
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.calendar = Calendar(identifier: .gregorian)
-        formatter.dateFormat = "yyyy-MM-dd"
-        return formatter.string(from: date)
     }
 }

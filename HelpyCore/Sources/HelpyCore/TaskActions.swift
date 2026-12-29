@@ -27,8 +27,10 @@ extension TaskVault {
     }
 
     private func tap(_ verb: TaskBridge.Verb, _ path: String) throws -> HelpyDay {
-        try TaskBridge(files: files, cache: cache).run(verb, on: path)
-        return try day()
+        try Self.indexRewrite.withLock {
+            try TaskBridge(files: files, cache: cache).run(verb, on: path)
+            return try day()
+        }
     }
 }
 
