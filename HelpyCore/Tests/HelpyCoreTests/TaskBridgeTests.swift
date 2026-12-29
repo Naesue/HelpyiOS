@@ -44,6 +44,23 @@ final class TaskBridgeTests: XCTestCase {
         XCTAssertEqual(try vault.day().today, "2026-12-04")
     }
 
+    func testPastMidnightHelpyPublishesTheNewDay() throws {
+        let (vault, _) = try Fixtures.taskBridgeVault([path: Self.task])
+        XCTAssertEqual(try vault.day(on: Fixtures.date(2026, 12, 4)).today, "2026-12-04")
+        XCTAssertEqual(try vault.day().today, "2026-12-04", "the index itself is the new day's")
+    }
+
+    func testADayAlreadyPublishedIsReadWithoutARefresh() throws {
+        let (vault, _) = try Fixtures.taskBridgeVault([path: Self.task])
+        XCTAssertEqual(try vault.day(on: Fixtures.date(2026, 12, 3)).today, "2026-12-03")
+        XCTAssertEqual(try vault.day().today, "2026-12-03")
+    }
+
+    func testADayHelpyStillPublishesForAnotherDateFailsLoud() throws {
+        let (vault, _) = try Fixtures.taskBridgeVault([path: Self.task])
+        XCTAssertThrowsError(try vault.day(on: Fixtures.date(2026, 12, 5))) { XCTAssertEqual($0 as? HelpyError, .dayNotToday) }
+    }
+
     func testHelpysOwnErrorReachesTheTileAsItsMessage() throws {
         let (vault, _) = try Fixtures.taskBridgeVault([:])
         XCTAssertThrowsError(try vault.complete("Tâches/absente.md")) {

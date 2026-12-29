@@ -58,10 +58,15 @@ struct TaskBridge {
         return (obsidian, runtime)
     }
 
-    /// Helpy runs the verb on the note, then rewrites `_app/.sidecar/tasks-index.json`; the parses this
-    /// boot made are kept for the next one.
+    /// Helpy runs the verb on the note, then rewrites its index.
     func run(_ verb: Verb, on path: String) throws {
         _ = try runtime.call(verb.rawValue, [path])
+        try refresh()
+    }
+
+    /// Helpy rewrites `_app/.sidecar/tasks-index.json` for the current day; the parses this boot
+    /// made are kept for the next one.
+    func refresh() throws {
         guard try !runtime.call("refresh").isNull else { throw HelpyError.indexNotRewritten }
         try obsidian.rememberFrontmatter()
     }

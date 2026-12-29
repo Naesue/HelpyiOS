@@ -18,9 +18,9 @@ struct AgendaWidget: Widget {
 }
 
 /// Her day as Helpy last published it, redrawn every quarter hour until midnight so the now line
-/// moves without a reload. It asks for a new day each hour, for what Obsidian published since; a
-/// tap reloads at once. Right after a done, the ticked task shows crossed out on the day she
-/// ticked it in, then Helpy's new day takes its place and the row leaves.
+/// moves without a reload. It asks for a new day each hour, for what Obsidian published since, and
+/// at midnight, for the new day; a tap reloads at once. Right after a done, the ticked task shows
+/// crossed out on the day she ticked it in, then Helpy's new day takes its place and the row leaves.
 struct AgendaTileProvider: TimelineProvider {
     /// How long a done tap's record stays worth crossing out: the reload follows the tap at once.
     static let finishFreshFor: TimeInterval = 10
@@ -37,7 +37,8 @@ struct AgendaTileProvider: TimelineProvider {
 
     func getTimeline(in context: Context, completion: @escaping (Timeline<AgendaEntry>) -> Void) {
         let entries = Self.entries(at: Date())
-        completion(Timeline(entries: entries, policy: .after(entries[0].date.addingTimeInterval(60 * 60))))
+        let inAnHour = entries[0].date.addingTimeInterval(60 * 60)
+        completion(Timeline(entries: entries, policy: .after(min(inAnHour, entries[0].nextMidnight))))
     }
 
     /// Her day each quarter hour, after the crossed-out task of a done tap just made. Both tiles
